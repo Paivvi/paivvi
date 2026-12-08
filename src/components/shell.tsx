@@ -1,10 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  ChartNoAxesColumn,
   LayoutDashboard,
   LogOut,
   Plus,
@@ -77,15 +77,19 @@ export function Shell({
 
   return (
     <div className="min-h-dvh">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-800/60 bg-ink-900 md:flex">
-        <div className="flex items-center gap-3 px-5 py-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-lg shadow-brand-500/20">
-            <ChartNoAxesColumn className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-white">Finanças</p>
-            <p className="text-[11px] text-slate-400">controle pessoal</p>
-          </div>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-brand-600/40 bg-brand-500 md:flex">
+        <div className="flex flex-col gap-2 px-5 py-6">
+          <Image
+            src="/brand/paivvi-logo-white.png"
+            alt="Paivvi"
+            width={1324}
+            height={561}
+            priority
+            className="h-8 w-auto self-start"
+          />
+          <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-brand-950/90">
+            controle pessoal
+          </p>
         </div>
 
         <nav className="mt-2 flex-1 space-y-1 px-3">
@@ -99,14 +103,14 @@ export function Shell({
                 className={cn(
                   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                   active
-                    ? "bg-brand-500/10 text-brand-300"
-                    : "text-slate-400 hover:bg-white/5 hover:text-slate-200"
+                    ? "bg-white text-brand-800 shadow-sm"
+                    : "text-brand-950 hover:bg-white/20 hover:text-brand-950"
                 )}
               >
                 <Icon className="h-[18px] w-[18px]" />
                 <span className="flex-1">{item.label}</span>
                 {item.href === "/captura" && pendingInbox > 0 ? (
-                  <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-rose-600 px-1.5 text-[10px] font-bold text-white">
                     {pendingInbox}
                   </span>
                 ) : null}
@@ -115,20 +119,20 @@ export function Shell({
           })}
         </nav>
 
-        <div className="border-t border-slate-800/60 p-3">
+        <div className="border-t border-brand-600/40 p-3">
           <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-slate-200">
-              {initials(user.name) || "F"}
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-950 text-xs font-bold text-white">
+              {initials(user.name) || "P"}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-slate-200">{user.name}</p>
-              <p className="truncate text-[11px] text-slate-500">{user.email}</p>
+              <p className="truncate text-xs font-semibold text-brand-950">{user.name}</p>
+              <p className="truncate text-[11px] text-brand-950/90">{user.email}</p>
             </div>
             <button
               type="button"
               onClick={logout}
               disabled={loggingOut}
-              className="rounded-lg p-2 text-slate-500 transition hover:bg-white/5 hover:text-slate-200 disabled:opacity-50"
+              className="rounded-lg p-2 text-brand-950/70 transition hover:bg-white/20 hover:text-brand-950 disabled:opacity-50"
               aria-label="Sair"
               title="Sair"
             >
@@ -139,12 +143,16 @@ export function Shell({
       </aside>
 
       <div className="md:pl-64">
-        <header className="safe-top sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200/70 bg-slate-100/85 px-4 py-3 backdrop-blur md:hidden">
+        <header className="safe-top sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-brand-600/40 bg-brand-500 px-4 py-3 md:hidden">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-400 to-brand-600 text-white">
-              <ChartNoAxesColumn className="h-4 w-4" />
-            </div>
-            <span className="text-sm font-semibold">Finanças</span>
+            <Image
+              src="/brand/paivvi-logo-white.png"
+              alt="Paivvi"
+              width={1324}
+              height={561}
+              priority
+              className="h-6 w-auto"
+            />
           </div>
           <Link
             href="/config"
@@ -152,9 +160,9 @@ export function Shell({
             aria-label="Ajustes"
             title="Ajustes"
           >
-            <Settings className="h-4 w-4 text-slate-400" />
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
-              {initials(user.name) || "F"}
+            <Settings className="h-4 w-4 text-brand-950/70" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-950 text-[11px] font-bold text-white">
+              {initials(user.name) || "P"}
             </span>
           </Link>
         </header>
@@ -177,10 +185,10 @@ export function Shell({
                   className="flex flex-col items-center gap-1"
                   aria-label={item.label}
                 >
-                  <span className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-600/30">
+                  <span className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-brand-950 shadow-lg shadow-brand-500/30 ring-4 ring-brand-50">
                     <Icon className="h-6 w-6" />
                   </span>
-                  <span className="text-[10px] font-medium text-brand-700">{item.label}</span>
+                  <span className="text-[10px] font-medium text-brand-800">{item.label}</span>
                 </Link>
               );
             }

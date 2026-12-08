@@ -1,9 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import {
   ArrowLeft,
-  ChartNoAxesColumn,
   Eye,
   EyeOff,
   KeyRound,
@@ -41,7 +41,7 @@ function PasswordInput({
   return (
     <div>
       <div className="relative">
-        <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
         <input
           className={`input pl-9 pr-10 ${error ? "border-rose-300" : ""}`}
           type={visible ? "text" : "password"}
@@ -54,7 +54,7 @@ function PasswordInput({
         <button
           type="button"
           onClick={() => setVisible((current) => !current)}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-600"
           aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
           tabIndex={-1}
         >
@@ -169,13 +169,6 @@ export function AuthForm() {
     }
   }
 
-  function demoLogin() {
-    changeMode("login");
-    setEmail("demo@local");
-    setPassword("demo1234");
-    void submit({ email: "demo@local", password: "demo1234" });
-  }
-
   const title =
     mode === "login"
       ? "Bem-vindo de volta"
@@ -195,59 +188,64 @@ export function AuthForm() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-ink-900 p-10 text-white lg:flex">
-        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
-        <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-brand-500/10 blur-3xl" />
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg shadow-brand-500/30">
-            <ChartNoAxesColumn className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-base font-semibold">Finanças</p>
-            <p className="text-xs text-slate-400">controle pessoal</p>
-          </div>
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-brand-500 p-10 text-brand-950 lg:flex">
+        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-600/30 blur-3xl" />
+        <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-white/25 blur-3xl" />
+        <div className="relative">
+          <Image
+            src="/brand/paivvi-logo-white.png"
+            alt="Paivvi"
+            width={1324}
+            height={561}
+            priority
+            className="h-10 w-auto"
+          />
+          <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.18em] text-brand-950/90">
+            controle pessoal
+          </p>
         </div>
 
         <div className="relative max-w-md">
           <h1 className="text-3xl font-semibold leading-tight">
             Suas finanças em um só lugar, do iPhone ao computador.
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-slate-400">
+          <p className="mt-4 text-sm leading-relaxed text-brand-950/90">
             Um painel feito para o seu jeito de controlar o dinheiro: lançamentos rápidos,
             categorias, contas e dashboards — sem depender de planilha no celular.
           </p>
 
-          <ul className="mt-8 space-y-4 text-sm text-slate-300">
+          <ul className="mt-8 space-y-4 text-sm text-brand-950/90">
             <li className="flex items-start gap-3">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-950" />
               <span>Cada pessoa tem seu próprio banco de dados, isolado por usuário.</span>
             </li>
             <li className="flex items-start gap-3">
-              <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
+              <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-brand-950" />
               <span>Instale como app no iPhone e no Windows (PWA), sem App Store.</span>
             </li>
             <li className="flex items-start gap-3">
-              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
+              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-brand-950" />
               <span>Captura em segundos e dados prontos para dashboards.</span>
             </li>
           </ul>
         </div>
 
-        <p className="relative text-[11px] text-slate-500">
-          Rodando com Next.js + SQLite. Pronto para migrar para Postgres na nuvem.
+        <p className="relative text-[11px] text-brand-950/90">
+          Rodando com Next.js + Postgres (Neon).
         </p>
       </div>
 
       <div className="flex items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 text-white">
-              <ChartNoAxesColumn className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Finanças</p>
-              <p className="text-[11px] text-slate-500">controle pessoal</p>
-            </div>
+          <div className="mb-8 lg:hidden">
+            <Image
+              src="/brand/paivvi-logo.png"
+              alt="Paivvi"
+              width={1324}
+              height={561}
+              priority
+              className="h-9 w-auto"
+            />
           </div>
 
           <div className="card p-6 sm:p-8">
@@ -313,7 +311,7 @@ export function AuthForm() {
               <Field label="E-mail">
                 <div className="relative">
                   {(mode === "forgot" || mode === "reset") && (
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                   )}
                   <input
                     className={`input ${mode === "forgot" || mode === "reset" ? "pl-9" : ""} ${
@@ -337,7 +335,7 @@ export function AuthForm() {
               {mode === "reset" ? (
                 <Field label="Código recebido por e-mail">
                   <div className="relative">
-                    <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                     <input
                       className={`input pl-9 font-mono tracking-[0.28em] ${fieldErrors.code ? "border-rose-300" : ""}`}
                       value={code}
@@ -436,32 +434,14 @@ export function AuthForm() {
               </button>
             ) : null}
 
-            {mode === "login" ? (
-              <>
-                <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-200" />
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">ou</span>
-                  <div className="h-px flex-1 bg-slate-200" />
-                </div>
-
-                <Button variant="secondary" className="w-full" onClick={demoLogin} disabled={loading}>
-                  <Sparkles className="h-4 w-4 text-brand-600" />
-                  Entrar com os dados da planilha
-                </Button>
-                <p className="mt-2 text-center text-[11px] text-slate-400">
-                  demo@local · demo1234 — já com 1.397 lançamentos importados
-                </p>
-              </>
-            ) : null}
-
             {mode === "forgot" ? (
-              <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-400">
+              <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
                 O código vale por 15 minutos. Se não chegar, confira o spam.
               </p>
             ) : null}
           </div>
 
-          <p className="mt-6 text-center text-[11px] leading-relaxed text-slate-400">
+          <p className="mt-6 text-center text-[11px] leading-relaxed text-slate-500">
             Dica: no iPhone, abra no Safari e use “Adicionar à Tela de Início” para virar app.
           </p>
         </div>

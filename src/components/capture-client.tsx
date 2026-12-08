@@ -194,7 +194,7 @@ export function CaptureClient({
 
         <div className="mt-4">
           <div className="relative">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl font-semibold text-slate-400">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl font-semibold text-slate-500">
               R$
             </span>
             <input
@@ -359,7 +359,7 @@ export function CaptureClient({
                   <span className="text-sm font-semibold text-slate-800">
                     {item.parsed_amount_cents ? formatBRL(item.parsed_amount_cents) : "sem valor"}
                     {item.parsed_type ? (
-                      <span className="ml-1.5 text-[11px] font-normal text-slate-400">
+                      <span className="ml-1.5 text-[11px] font-normal text-slate-500">
                         {item.parsed_type === "receita" ? "receita" : "despesa"}
                       </span>
                     ) : null}

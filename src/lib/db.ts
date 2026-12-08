@@ -3,7 +3,7 @@ import { Pool } from "pg";
 
 type Row = Record<string, unknown>;
 
-const globalForDb = globalThis as unknown as { __financasPool?: Pool };
+const globalForDb = globalThis as unknown as { __paivviPool?: Pool };
 
 function createPool(): Pool {
   const connectionString = process.env.DATABASE_URL;
@@ -29,10 +29,10 @@ function createPool(): Pool {
 }
 
 export function getPool(): Pool {
-  if (!globalForDb.__financasPool) {
-    globalForDb.__financasPool = createPool();
+  if (!globalForDb.__paivviPool) {
+    globalForDb.__paivviPool = createPool();
   }
-  return globalForDb.__financasPool;
+  return globalForDb.__paivviPool;
 }
 
 // Mantém o SQL existente com `?` e converte para os placeholders `$1..$n` do Postgres.
@@ -80,8 +80,8 @@ export async function queryRows<T = Row>(sql: string, params: unknown[] = []): P
 }
 
 export async function closePool(): Promise<void> {
-  if (globalForDb.__financasPool) {
-    await globalForDb.__financasPool.end();
-    globalForDb.__financasPool = undefined;
+  if (globalForDb.__paivviPool) {
+    await globalForDb.__paivviPool.end();
+    globalForDb.__paivviPool = undefined;
   }
 }

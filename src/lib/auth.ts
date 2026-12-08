@@ -4,7 +4,7 @@ import { getDb } from "./db";
 import { newToken } from "./password";
 import type { User } from "./types";
 
-const COOKIE = "fin_session";
+const COOKIE = "paivvi_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export async function createSession(userId: string): Promise<void> {

@@ -140,22 +140,22 @@ export function SettingsClient({
       </div>
 
       <Card>
-        <CardHeader title="Sua conta" subtitle="Dados de acesso" action={<UserRound className="h-4 w-4 text-slate-400" />} />
+        <CardHeader title="Sua conta" subtitle="Dados de acesso" action={<UserRound className="h-4 w-4 text-slate-500" />} />
         <div className="grid gap-3 p-5 pt-4 sm:grid-cols-2">
           <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">Nome</p>
+            <p className="text-[10px] uppercase tracking-wide text-slate-500">Nome</p>
             <p className="text-sm font-medium text-slate-800">{name}</p>
           </div>
           <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">E-mail</p>
+            <p className="text-[10px] uppercase tracking-wide text-slate-500">E-mail</p>
             <p className="truncate text-sm font-medium text-slate-800">{email}</p>
           </div>
           <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">Desde</p>
+            <p className="text-[10px] uppercase tracking-wide text-slate-500">Desde</p>
             <p className="text-sm font-medium text-slate-800">{memberSince}</p>
           </div>
           <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">No banco</p>
+            <p className="text-[10px] uppercase tracking-wide text-slate-500">No banco</p>
             <p className="text-sm font-medium text-slate-800">
               {counts.transactions} lançamentos · {counts.categories} categorias · {counts.accounts} contas
             </p>
@@ -180,7 +180,7 @@ export function SettingsClient({
         <CardHeader
           title="Atalho do iPhone"
           subtitle="Envie o texto de uma notificação ou comprovante em 1 toque"
-          action={<Smartphone className="h-4 w-4 text-slate-400" />}
+          action={<Smartphone className="h-4 w-4 text-slate-500" />}
         />
         <div className="space-y-4 p-5 pt-4">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
@@ -198,7 +198,7 @@ export function SettingsClient({
                 {copied ? <Check className="h-4 w-4 text-brand-600" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-400">
+            <p className="mt-1.5 text-[11px] text-slate-500">
               Quem tiver esse endereço consegue criar capturas na sua conta. Não compartilhe.
             </p>
           </div>
@@ -244,7 +244,7 @@ export function SettingsClient({
         <CardHeader
           title="Instalar como app"
           subtitle="Funciona no iPhone, Android e Windows — sem loja de aplicativos"
-          action={<Smartphone className="h-4 w-4 text-slate-400" />}
+          action={<Smartphone className="h-4 w-4 text-slate-500" />}
         />
         <div className="grid gap-3 p-5 pt-4 sm:grid-cols-2">
           <div className="rounded-xl bg-slate-50 p-3">
@@ -268,7 +268,7 @@ export function SettingsClient({
         <CardHeader
           title="Seus dados"
           subtitle="Exportação e backups"
-          action={<Database className="h-4 w-4 text-slate-400" />}
+          action={<Database className="h-4 w-4 text-slate-500" />}
         />
         <div className="flex flex-col gap-3 p-5 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -284,7 +284,7 @@ export function SettingsClient({
             <Download className="h-4 w-4" /> Baixar CSV
           </a>
         </div>
-        <div className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-400">
+        <div className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-500">
           No modo local, o banco fica em <code className="font-mono">data/finance.db</code>. Ao publicar
           na nuvem, troque por Supabase/Neon e ative o backup automático.
         </div>
@@ -294,7 +294,7 @@ export function SettingsClient({
         <CardHeader
           title="Publicar de graça"
           subtitle="Para acessar de qualquer lugar"
-          action={<Cloud className="h-4 w-4 text-slate-400" />}
+          action={<Cloud className="h-4 w-4 text-slate-500" />}
         />
         <div className="space-y-2 p-5 pt-4 text-[11px] leading-relaxed text-slate-500">
           <p>
@@ -312,7 +312,7 @@ export function SettingsClient({
       <Card className="flex items-center justify-between gap-3 p-4">
         <div>
           <p className="text-sm font-semibold text-slate-800">Sair da conta</p>
-          <p className="text-[11px] text-slate-400">Você precisará entrar novamente.</p>
+          <p className="text-[11px] text-slate-500">Você precisará entrar novamente.</p>
         </div>
         <Button variant="danger" onClick={logout} disabled={loggingOut}>
           {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}

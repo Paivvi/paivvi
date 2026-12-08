@@ -89,7 +89,7 @@ export function CategoryDonut({
 
   if (!items.length) {
     return (
-      <div className="flex h-64 items-center justify-center text-xs text-slate-400">
+      <div className="flex h-64 items-center justify-center text-xs text-slate-500">
         Sem despesas no período.
       </div>
     );
@@ -117,7 +117,7 @@ export function CategoryDonut({
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[10px] uppercase tracking-wide text-slate-400">Total</span>
+          <span className="text-[10px] uppercase tracking-wide text-slate-500">Total</span>
           <span className="text-sm font-semibold text-slate-800">{formatBRL(total)}</span>
         </div>
       </div>
@@ -127,7 +127,7 @@ export function CategoryDonut({
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
             <span className="min-w-0 flex-1 truncate text-slate-600">{item.name}</span>
             <span className="font-medium text-slate-800">{formatBRL(item.total)}</span>
-            <span className="w-10 text-right text-slate-400">
+            <span className="w-10 text-right text-slate-500">
               {total ? Math.round((item.total / total) * 100) : 0}%
             </span>
           </li>
@@ -140,7 +140,7 @@ export function CategoryDonut({
 export function MethodBars({ data }: { data: Array<{ name: string; total: number }> }) {
   if (!data.length) {
     return (
-      <div className="flex h-48 items-center justify-center text-xs text-slate-400">
+      <div className="flex h-48 items-center justify-center text-xs text-slate-500">
         Sem despesas no período.
       </div>
     );

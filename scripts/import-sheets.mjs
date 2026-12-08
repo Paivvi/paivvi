@@ -8,9 +8,14 @@ import { parseMoneyToCents } from "../src/lib/money.ts";
 
 const SPREADSHEET_ID =
   process.env.SHEET_ID || "1y9HQvs5ktIzxoDN6obiAZCHvePEwkYCgZPk7RVhShU0";
-const EMAIL = (process.env.IMPORT_EMAIL || "demo@local").toLowerCase();
-const PASSWORD = process.env.IMPORT_PASSWORD || "demo1234";
+const EMAIL = (process.env.IMPORT_EMAIL || "").trim().toLowerCase();
+const PASSWORD = process.env.IMPORT_PASSWORD || "";
 const USE_LOCAL = process.argv.includes("--local");
+
+if (!EMAIL || !PASSWORD) {
+  console.error("Defina IMPORT_EMAIL e IMPORT_PASSWORD da conta de destino antes de rodar.");
+  process.exit(1);
+}
 
 const SHEETS = {
   lancamentos: "Lançamentos",

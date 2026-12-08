@@ -87,7 +87,7 @@ function CategorySection({
 
   return (
     <Card>
-      <CardHeader title={title} subtitle={subtitle} action={<span className="text-xs text-slate-400">{items.length}</span>} />
+      <CardHeader title={title} subtitle={subtitle} action={<span className="text-xs text-slate-500">{items.length}</span>} />
 
       <div className="space-y-3 p-5 pt-4">
         <div className="flex gap-2">
@@ -160,7 +160,7 @@ function CategorySection({
             </li>
           ))}
           {items.length === 0 ? (
-            <li className="py-6 text-center text-xs text-slate-400">
+            <li className="py-6 text-center text-xs text-slate-500">
               Nenhuma categoria ainda. Crie a primeira acima.
             </li>
           ) : null}

@@ -148,7 +148,7 @@ export function TransactionModal({
 
         <Field label="Valor">
           <div className="relative">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-slate-400">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-slate-500">
               R$
             </span>
             <input

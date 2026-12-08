@@ -48,7 +48,7 @@ export async function GET() {
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="financas.csv"',
+      "Content-Disposition": 'attachment; filename="paivvi.csv"',
     },
   });
 }

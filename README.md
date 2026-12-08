@@ -1,4 +1,4 @@
-# Finanças — app pessoal de controle financeiro
+# Paivvi — app pessoal de controle financeiro
 
 App sob medida para substituir a planilha do Google Sheets: dashboards, lançamentos,
 categorias, contas e captura rápida no celular. Roda em **Next.js** com **Lakebase
@@ -42,14 +42,10 @@ Abra http://localhost:3000
 > (ou `npm run start:lan` para acessar pela rede local). No `npm run dev` o app
 > desregistra o service worker e limpa caches antigos para não servir JS desatualizado.
 
-Conta de demonstração já com os dados importados:
-
-- **E-mail:** `pablosdpaiva@gmail.com`
-- **Senha:** `demo1234`
-
-> Troque a senha em **Ajustes → Editar nome, e-mail ou senha** assim que entrar.
-> Para criar outra conta, use “Criar conta”: ela começa com categorias, contas e
-> formas de pagamento padrão e dados isolados por `user_id`.
+A conta principal já está criada e com os dados importados. As credenciais são
+pessoais e **não ficam no repositório**. Para criar outra conta, use “Criar conta”:
+ela começa com categorias, contas e formas de pagamento padrão e dados isolados por
+`user_id`.
 
 ### Recuperação de senha por e-mail (grátis)
 
@@ -65,13 +61,13 @@ apenas exibido no **terminal do servidor** (modo de desenvolvimento).
 
 ```env
 RESEND_API_KEY=re_sua_chave_aqui
-MAIL_FROM=Finanças <onboarding@resend.dev>
+MAIL_FROM=Paivvi <onboarding@resend.dev>
 ```
 
 > **Importante (plano grátis):** com o remetente `onboarding@resend.dev` o Resend só
 > entrega para o **seu próprio e-mail** (o da conta Resend). Para enviar para qualquer
 > pessoa, verifique um domínio seu no Resend (grátis) e troque `MAIL_FROM` para um
-> endereço desse domínio, ex.: `Finanças <no-reply@seudominio.com>`.
+> endereço desse domínio, ex.: `Paivvi <no-reply@seudominio.com>`.
 
 O código vale por 15 minutos, é de uso único e fica salvo apenas como hash.
 
@@ -86,7 +82,6 @@ O código vale por 15 minutos, é de uso único e fica salvo apenas como hash.
 | `npm run db:migrate` | Migra o SQLite local (`data/finance.db`) para o Neon (uma vez) |
 | `npm run import` | **Legado:** reimporta a planilha no SQLite local |
 | `npm run import -- --local` | **Legado:** reimporta usando os CSVs em `data/sheets-backup/` |
-| `npm run icons` | Regenera os ícones do PWA |
 
 ## Acessar do iPhone de graça, agora
 
@@ -130,11 +125,25 @@ O app já está estruturado para **Neon (Postgres) + Vercel**:
 5. Depois do primeiro deploy, ajuste `MAIL_FROM` e o domínio no Resend se quiser
    enviar recuperação de senha para outras pessoas.
 
+> **Vercel Hobby + GitHub:** a Vercel **não aceita repositório privado de uma
+> organização** no plano grátis (Hobby). Se o repositório estiver em uma organização
+> (ex.: `Paivvi/paivvi`) e for privado, escolha uma opção:
+>
+> 1. **Tornar o repositório público** em GitHub → Settings → General → Danger Zone →
+>    Change repository visibility → Public. O código não contém segredos (as variáveis
+>    ficam na Vercel e os dados no Neon), então isso é seguro.
+> 2. **Transferir o repositório para a sua conta pessoal** do GitHub mantendo-o privado
+>    (Settings → Danger Zone → Transfer ownership). O Hobby aceita repositório privado
+>    de conta pessoal.
+> 3. **Publicar pela CLI** sem integração com o GitHub: `npx vercel login` e depois
+>    `npx vercel --prod`. Também é grátis, mas cada atualização precisa de um novo
+>    comando de deploy.
+
 > O Neon gratuito suspende o compute por inatividade; a primeira consulta após
 > alguns minutos pode levar ~1 s. Os dados continuam salvos.
 
 Alternativas para acesso rápido sem publicar: Tailscale (privado) ou Cloudflare
-Tunnel (temporário), descritos abaixo.
+Tunnel (temporário), descritos acima.
 
 ## Atalho do iPhone (captura)
 
@@ -169,7 +178,7 @@ schema.sql              schema do Lakebase Postgres (Neon)
 scripts/db-init.mjs     aplica o schema no Postgres
 scripts/migrate-sqlite-neon.mjs  migra o SQLite local para o Neon (uma vez)
 scripts/import-sheets.mjs        importação legada da planilha para o SQLite
-public/                 manifest, service worker e ícones do PWA
+public/                 manifest, service worker, ícones e logotipos do PWA
 data/finance.db         banco SQLite antigo (ignorado pelo git, só para migração)
 ```
 

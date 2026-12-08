@@ -103,7 +103,7 @@ export default async function DashboardPage({
           <PeriodTabs current={data.period.key} />
           <Link
             href="/captura"
-            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-brand-950 shadow-sm transition hover:bg-brand-400"
           >
             <Sparkles className="h-4 w-4" />
             <span className="hidden sm:inline">Novo</span>
@@ -146,7 +146,7 @@ export default async function DashboardPage({
                 >
                   {formatBRL(kpi.value)}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-slate-400">{kpi.hint}</p>
+                <p className="mt-0.5 truncate text-[11px] text-slate-500">{kpi.hint}</p>
               </Card>
             </Link>
           );
@@ -160,7 +160,7 @@ export default async function DashboardPage({
           </span>
           <div>
             <p className="text-xs font-semibold text-slate-700">Previstos nos próximos 90 dias</p>
-            <p className="text-[11px] text-slate-400">Contas futuras que ainda não foram confirmadas</p>
+            <p className="text-[11px] text-slate-500">Contas futuras que ainda não foram confirmadas</p>
           </div>
         </div>
         <div className="flex items-center gap-4 text-sm">
@@ -184,7 +184,7 @@ export default async function DashboardPage({
             action={
               <Link
                 href="/captura"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-brand-950"
               >
                 Adicionar lançamento
               </Link>
@@ -251,14 +251,14 @@ export default async function DashboardPage({
                           style={{ width: `${Math.max(4, (Math.abs(balance) / maxBalance) * 100)}%` }}
                         />
                       </div>
-                      <span className="w-16 text-right text-[10px] text-slate-400">
+                      <span className="w-16 text-right text-[10px] text-slate-500">
                         {ACCOUNT_KIND_LABEL[account.kind] ?? account.kind}
                       </span>
                     </div>
                   </li>
                 ))}
                 {data.balances.length === 0 ? (
-                  <li className="py-4 text-center text-xs text-slate-400">Nenhuma conta cadastrada.</li>
+                  <li className="py-4 text-center text-xs text-slate-500">Nenhuma conta cadastrada.</li>
                 ) : null}
               </ul>
             </Card>
@@ -284,7 +284,7 @@ export default async function DashboardPage({
                       <p className="truncate text-sm font-medium text-slate-800">
                         {tx.description || tx.category_name || "Lançamento"}
                       </p>
-                      <p className="truncate text-[11px] text-slate-400">
+                      <p className="truncate text-[11px] text-slate-500">
                         {tx.category_name ?? "Sem categoria"} · {tx.account_name ?? "sem conta"}
                       </p>
                     </div>
@@ -298,7 +298,7 @@ export default async function DashboardPage({
                   </li>
                 ))}
                 {data.upcoming.length === 0 ? (
-                  <li className="px-4 py-8 text-center text-xs text-slate-400">
+                  <li className="px-4 py-8 text-center text-xs text-slate-500">
                     Nada previsto por aqui.
                   </li>
                 ) : null}
@@ -339,7 +339,7 @@ export default async function DashboardPage({
                       <p className="truncate text-sm font-medium text-slate-800">
                         {tx.description || tx.category_name || "Lançamento"}
                       </p>
-                      <p className="truncate text-[11px] text-slate-400">
+                      <p className="truncate text-[11px] text-slate-500">
                         {formatBRShort(tx.date)} · {tx.category_name ?? "Sem categoria"}
                         {tx.status === "previsto" ? " · previsto" : ""}
                       </p>
@@ -354,7 +354,7 @@ export default async function DashboardPage({
                   </li>
                 ))}
                 {data.recent.length === 0 ? (
-                  <li className="px-4 py-8 text-center text-xs text-slate-400">
+                  <li className="px-4 py-8 text-center text-xs text-slate-500">
                     Nenhum lançamento confirmado por aqui ainda.
                   </li>
                 ) : null}

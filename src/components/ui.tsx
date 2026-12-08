@@ -47,7 +47,7 @@ type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus-visible:ring-brand-500/25",
+    "bg-brand-500 text-brand-950 shadow-sm hover:bg-brand-400 focus-visible:ring-brand-500/30",
   secondary:
     "border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-slate-300/40",
   ghost: "text-slate-600 hover:bg-slate-100 focus-visible:ring-slate-300/40",
@@ -101,13 +101,13 @@ export function Field({
     <div className={className}>
       {label ? <label className="label">{label}</label> : null}
       {children}
-      {hint ? <p className="mt-1 text-[11px] text-slate-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-[11px] text-slate-500">{hint}</p> : null}
     </div>
   );
 }
 
 const badgeTones: Record<string, string> = {
-  brand: "bg-brand-50 text-brand-700 ring-brand-600/10",
+  brand: "bg-brand-100 text-brand-800 ring-brand-600/15",
   rose: "bg-rose-50 text-rose-600 ring-rose-600/10",
   amber: "bg-amber-50 text-amber-700 ring-amber-600/10",
   sky: "bg-sky-50 text-sky-700 ring-sky-600/10",

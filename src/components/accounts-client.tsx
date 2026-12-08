@@ -209,7 +209,7 @@ export function AccountsClient({
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-800">{account.name}</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500">
                     {ACCOUNT_KIND_LABEL[account.kind] ?? account.kind}
                     {account.is_food_benefit ? " · alimentação" : ""}
                   </p>
@@ -242,7 +242,7 @@ export function AccountsClient({
             >
               {formatBRL(balance)}
             </p>
-            <p className="mt-0.5 text-[10px] text-slate-400">saldo calculado pelos confirmados</p>
+            <p className="mt-0.5 text-[10px] text-slate-500">saldo calculado pelos confirmados</p>
           </Card>
         ))}
       </div>
@@ -279,7 +279,7 @@ export function AccountsClient({
           <ul className="mt-2 divide-y divide-slate-100">
             {methods.map((method) => (
               <li key={method.id} className="flex items-center gap-3 py-2.5">
-                <CreditCard className="h-4 w-4 shrink-0 text-slate-400" />
+                <CreditCard className="h-4 w-4 shrink-0 text-slate-500" />
                 <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{method.name}</span>
                 <Button
                   variant="ghost"
@@ -301,7 +301,7 @@ export function AccountsClient({
               </li>
             ))}
             {methods.length === 0 ? (
-              <li className="py-6 text-center text-xs text-slate-400">Nenhuma forma cadastrada.</li>
+              <li className="py-6 text-center text-xs text-slate-500">Nenhuma forma cadastrada.</li>
             ) : null}
           </ul>
         </div>
@@ -346,7 +346,7 @@ export function AccountsClient({
             hint="Use apenas se a conta já tinha saldo antes do primeiro lançamento registrado."
           >
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
                 R$
               </span>
               <input

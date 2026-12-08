@@ -197,7 +197,7 @@ export function TransactionsClient({
       <Card className="p-3 sm:p-4">
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
           <div className="relative xl:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               className="input pl-9"
               placeholder="Buscar descrição, categoria, conta..."
@@ -306,7 +306,7 @@ export function TransactionsClient({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-left text-[10px] uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-slate-100 text-left text-[10px] uppercase tracking-wider text-slate-500">
                   <th className="px-5 py-3 font-medium">Data</th>
                   <th className="px-3 py-3 font-medium">Descrição</th>
                   <th className="px-3 py-3 font-medium">Categoria</th>
@@ -344,7 +344,7 @@ export function TransactionsClient({
                           {tx.category_name}
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-400">—</span>
+                        <span className="text-xs text-slate-500">—</span>
                       )}
                     </td>
                     <td className="px-3 py-3 text-xs text-slate-500">
@@ -409,7 +409,7 @@ export function TransactionsClient({
                       <p className="truncate text-sm font-medium text-slate-800">
                         {tx.description || tx.category_name || "Lançamento"}
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
                         {formatBR(tx.date)} · {tx.category_name ?? "Sem categoria"}
                         {tx.account_name ? ` · ${tx.account_name}` : ""}
                       </p>
