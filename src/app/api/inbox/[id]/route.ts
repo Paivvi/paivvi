@@ -18,12 +18,13 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (!item) return NextResponse.json({ error: "Item não encontrado." }, { status: 404 });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const action = body?.action === "discard" ? "discard" : "accept";
+  const action =
+    body?.action === "discard" ? "discard" : body?.action === "resolve" ? "resolve" : "accept";
 
-  if (action === "discard") {
+  if (action === "discard" || action === "resolve") {
     await db
-      .prepare("UPDATE inbox SET status = 'descartado' WHERE id = ? AND user_id = ?")
-      .run(id, user.dataUserId);
+      .prepare("UPDATE inbox SET status = ? WHERE id = ? AND user_id = ?")
+      .run(action === "discard" ? "descartado" : "aceito", id, user.dataUserId);
     return NextResponse.json({ ok: true });
   }
 

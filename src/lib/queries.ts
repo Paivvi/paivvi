@@ -275,6 +275,15 @@ export async function getPendingInbox(userId: string): Promise<InboxItem[]> {
   return rows.map((row) => ({ ...row }));
 }
 
+export async function getPendingInboxCount(userId: string): Promise<number> {
+  const row = await getDb()
+    .prepare(
+      "SELECT COUNT(*)::int AS total FROM inbox WHERE user_id = ? AND status = 'pendente'"
+    )
+    .get<{ total: number }>(userId);
+  return row?.total ?? 0;
+}
+
 export async function getDashboard(
   userId: string,
   periodKey = "mes",

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { DueTodayBanner } from "@/components/due-today-banner";
+import { InboxBadge } from "@/components/inbox-badge";
 import type { DueToday } from "@/lib/types";
 
 const NAV = [
@@ -113,10 +114,8 @@ export function Shell({
               >
                 <Icon className="h-[18px] w-[18px]" />
                 <span className="flex-1">{item.label}</span>
-                {item.href === "/captura" && pendingInbox > 0 ? (
-                  <span className="rounded-full bg-rose-600 px-1.5 text-[10px] font-bold text-white">
-                    {pendingInbox}
-                  </span>
+                {item.href === "/captura" ? (
+                  <InboxBadge initialCount={pendingInbox} />
                 ) : null}
               </Link>
             );
@@ -190,8 +189,9 @@ export function Shell({
                   className="flex flex-col items-center gap-1"
                   aria-label={item.label}
                 >
-                  <span className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-brand-950 shadow-lg shadow-brand-500/30 ring-4 ring-brand-50">
+                  <span className="relative -mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-brand-950 shadow-lg shadow-brand-500/30 ring-4 ring-brand-50">
                     <Icon className="h-6 w-6" />
+                    <InboxBadge initialCount={pendingInbox} variant="dot" />
                   </span>
                   <span className="text-[10px] font-medium text-brand-800">{item.label}</span>
                 </Link>
@@ -208,9 +208,6 @@ export function Shell({
               >
                 <Icon className="h-5 w-5" />
                 <span>{item.label}</span>
-                {item.href === "/captura" && pendingInbox > 0 ? (
-                  <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-rose-500" />
-                ) : null}
               </Link>
             );
           })}

@@ -14,6 +14,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { Button, Card, CardHeader, Field } from "@/components/ui";
+import { notifyInboxChanged } from "@/components/inbox-badge";
 import { cn } from "@/lib/cn";
 import { todayISO } from "@/lib/dates";
 import { centsToInput, formatBRL, parseMoneyToCents } from "@/lib/money";
@@ -58,6 +59,7 @@ export function CaptureClient({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [busyItem, setBusyItem] = useState<string | null>(null);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   const typeCategories = categories.filter((category) => category.type === type);
 
@@ -99,6 +101,25 @@ export function CaptureClient({
         setError(data.error ?? "Não foi possível salvar.");
         return;
       }
+
+      if (reviewingId) {
+        const reviewed = reviewingId;
+        try {
+          const resolveRes = await fetch(`/api/inbox/${reviewed}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "resolve" }),
+          });
+          if (resolveRes.ok) {
+            setItems((current) => current.filter((entry) => entry.id !== reviewed));
+            setReviewingId((current) => (current === reviewed ? null : current));
+          }
+        } catch {
+          // O lançamento foi salvo; se a captura não for resolvida, ela continua pendente.
+        }
+      }
+
+      notifyInboxChanged();
       setSaved(`${type === "receita" ? "Receita" : "Despesa"} de ${formatBRL(cents)} salva!`);
       setAmount("");
       setDescription("");
@@ -135,7 +156,9 @@ export function CaptureClient({
         setError("Não foi possível adicionar a captura.");
         return;
       }
+      if (reviewingId === item.id) setReviewingId(null);
       setItems((current) => current.filter((entry) => entry.id !== item.id));
+      notifyInboxChanged();
       router.refresh();
     } finally {
       setBusyItem(null);
@@ -150,10 +173,20 @@ export function CaptureClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "discard" }),
       });
-      if (res.ok) setItems((current) => current.filter((entry) => entry.id !== item.id));
+      if (res.ok) {
+        if (reviewingId === item.id) setReviewingId(null);
+        setItems((current) => current.filter((entry) => entry.id !== item.id));
+        notifyInboxChanged();
+        router.refresh();
+      }
     } finally {
       setBusyItem(null);
     }
+  }
+
+  function review(item: InboxItem) {
+    setReviewingId(item.id);
+    interpret(item.raw_text);
   }
 
   return (
@@ -351,10 +384,23 @@ export function CaptureClient({
           />
           <ul className="space-y-3 p-5 pt-3">
             {items.map((item) => (
-              <li key={item.id} className="rounded-xl border border-slate-200 p-3">
+              <li
+                key={item.id}
+                className={cn(
+                  "rounded-xl border p-3 transition",
+                  reviewingId === item.id
+                    ? "border-brand-300 bg-brand-50/50 ring-1 ring-brand-200"
+                    : "border-slate-200"
+                )}
+              >
                 <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
                   {item.raw_text}
                 </p>
+                {reviewingId === item.id ? (
+                  <p className="mt-1 text-[10px] font-semibold text-brand-700">
+                    Em revisão — salve o lançamento acima para concluir
+                  </p>
+                ) : null}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-slate-800">
                     {item.parsed_amount_cents ? formatBRL(item.parsed_amount_cents) : "sem valor"}
@@ -365,7 +411,7 @@ export function CaptureClient({
                     ) : null}
                   </span>
                   <div className="flex items-center gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => interpret(item.raw_text)}>
+                    <Button size="sm" variant="ghost" onClick={() => review(item)}>
                       <ClipboardPaste className="h-3.5 w-3.5" /> Revisar
                     </Button>
                     <Button
