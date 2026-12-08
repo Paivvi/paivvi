@@ -1,0 +1,389 @@
+import { getDb } from "./db";
+import {
+  addMonths,
+  formatBR,
+  lastMonths,
+  monthEnd,
+  monthLabel,
+  monthLabelLong,
+  monthOf,
+  monthStart,
+  todayISO,
+  yearOf,
+} from "./dates";
+import type {
+  Account,
+  Category,
+  CompactTransaction,
+  DashboardData,
+  InboxItem,
+  MonthTotals,
+  PaymentMethod,
+  TransactionView,
+  TxType,
+} from "./types";
+
+type Row = Record<string, unknown>;
+
+function mapTransaction(row: Row): TransactionView {
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    type: row.type as TxType,
+    date: String(row.date),
+    amount_cents: Number(row.amount_cents),
+    description: String(row.description ?? ""),
+    category_id: (row.category_id as string) ?? null,
+    account_id: (row.account_id as string) ?? null,
+    method_id: (row.method_id as string) ?? null,
+    status: row.status as TransactionView["status"],
+    source: String(row.source),
+    external_id: (row.external_id as string) ?? null,
+    notes: (row.notes as string) ?? null,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+    category_name: (row.category_name as string) ?? null,
+    category_color: (row.category_color as string) ?? null,
+    account_name: (row.account_name as string) ?? null,
+    method_name: (row.method_name as string) ?? null,
+  };
+}
+
+export async function getLookups(
+  userId: string,
+  includeArchived = false
+): Promise<{
+  categories: Category[];
+  accounts: Account[];
+  methods: PaymentMethod[];
+}> {
+  const db = getDb();
+  const filter = includeArchived ? "" : " AND archived = 0";
+  const [categories, accounts, methods] = await Promise.all([
+    db
+      .prepare(
+        `SELECT * FROM categories WHERE user_id = ?${filter} ORDER BY type ASC, name ASC`
+      )
+      .all<Category>(userId),
+    db
+      .prepare(
+        `SELECT * FROM accounts WHERE user_id = ?${filter} ORDER BY kind ASC, name ASC`
+      )
+      .all<Account>(userId),
+    db
+      .prepare(
+        `SELECT * FROM payment_methods WHERE user_id = ?${filter} ORDER BY name ASC`
+      )
+      .all<PaymentMethod>(userId),
+  ]);
+  return {
+    categories: categories.map((row) => ({ ...row })),
+    accounts: accounts.map((row) => ({ ...row })),
+    methods: methods.map((row) => ({ ...row })),
+  };
+}
+
+export async function getBalances(
+  userId: string
+): Promise<Array<{ account: Account; balance: number }>> {
+  const rows = await getDb()
+    .prepare(
+      `SELECT a.*,
+              a.initial_balance_cents + COALESCE(SUM(
+                CASE
+                  WHEN t.status = 'confirmado' AND t.type = 'receita' THEN t.amount_cents
+                  WHEN t.status = 'confirmado' AND t.type = 'despesa' THEN -t.amount_cents
+                  ELSE 0
+                END
+              ), 0) AS balance
+       FROM accounts a
+       LEFT JOIN transactions t ON t.account_id = a.id
+       WHERE a.user_id = ? AND a.archived = 0
+       GROUP BY a.id
+       ORDER BY balance DESC`
+    )
+    .all<Account & { balance: number }>(userId);
+
+  return rows.map((row) => ({ account: { ...row }, balance: Number(row.balance) }));
+}
+
+export async function getMonthOptions(userId: string): Promise<string[]> {
+  const rows = await getDb()
+    .prepare(
+      `SELECT DISTINCT substr(date, 1, 7) AS month
+       FROM transactions WHERE user_id = ?
+       ORDER BY month DESC LIMIT 48`
+    )
+    .all<{ month: string }>(userId);
+  const now = monthOf(todayISO());
+  const months = rows.map((r) => r.month);
+  if (!months.includes(now)) months.unshift(now);
+  return months;
+}
+
+export async function getTransactions(userId: string, limit = 4000): Promise<TransactionView[]> {
+  const rows = await getDb()
+    .prepare(
+      `SELECT t.*, c.name AS category_name, c.color AS category_color,
+              a.name AS account_name, m.name AS method_name
+       FROM transactions t
+       LEFT JOIN categories c ON c.id = t.category_id
+       LEFT JOIN accounts a ON a.id = t.account_id
+       LEFT JOIN payment_methods m ON m.id = t.method_id
+       WHERE t.user_id = ?
+       ORDER BY t.date DESC, t.created_at DESC
+       LIMIT ?`
+    )
+    .all<Row>(userId, limit);
+  return rows.map(mapTransaction);
+}
+
+export async function getTransactionsCompact(
+  userId: string,
+  lookups: {
+    categories: Category[];
+    accounts: Account[];
+    methods: PaymentMethod[];
+  },
+  limit = 4000
+): Promise<CompactTransaction[]> {
+  const categoryIndex = new Map(lookups.categories.map((item, index) => [item.id, index]));
+  const accountIndex = new Map(lookups.accounts.map((item, index) => [item.id, index]));
+  const methodIndex = new Map(lookups.methods.map((item, index) => [item.id, index]));
+
+  const rows = await getDb()
+    .prepare(
+      `SELECT id, type, date, amount_cents, description, category_id, account_id,
+              method_id, status, notes
+       FROM transactions
+       WHERE user_id = ?
+       ORDER BY date DESC, created_at DESC
+       LIMIT ?`
+    )
+    .all<Row>(userId, limit);
+
+  return rows.map((row) => {
+    const categoryId = row.category_id ? String(row.category_id) : null;
+    const accountId = row.account_id ? String(row.account_id) : null;
+    const methodId = row.method_id ? String(row.method_id) : null;
+    return [
+      String(row.id),
+      row.type === "receita" ? 1 : 0,
+      String(row.date),
+      Number(row.amount_cents),
+      String(row.description ?? ""),
+      categoryId !== null ? (categoryIndex.get(categoryId) ?? -1) : -1,
+      accountId !== null ? (accountIndex.get(accountId) ?? -1) : -1,
+      methodId !== null ? (methodIndex.get(methodId) ?? -1) : -1,
+      row.status === "confirmado" ? 1 : 0,
+      row.notes ? String(row.notes) : null,
+    ];
+  });
+}
+
+export async function getPendingInbox(userId: string): Promise<InboxItem[]> {
+  const rows = await getDb()
+    .prepare(
+      `SELECT * FROM inbox WHERE user_id = ? AND status = 'pendente'
+       ORDER BY created_at DESC LIMIT 30`
+    )
+    .all<InboxItem>(userId);
+  return rows.map((row) => ({ ...row }));
+}
+
+export async function getDashboard(
+  userId: string,
+  periodKey = "12m",
+  customFrom?: string,
+  customTo?: string
+): Promise<DashboardData> {
+  const db = getDb();
+  const today = todayISO();
+  const nowMonth = monthOf(today);
+  const key = ["12m", "mes", "ano", "todos", "custom"].includes(periodKey)
+    ? periodKey
+    : "12m";
+
+  let from: string;
+  let to: string;
+  let label: string;
+
+  if (key === "custom" && customFrom && customTo) {
+    from = customFrom;
+    to = customTo;
+    label = `${formatBR(from)} – ${formatBR(to)}`;
+  } else if (key === "mes") {
+    from = monthStart(nowMonth);
+    to = monthEnd(nowMonth);
+    label = monthLabelLong(nowMonth);
+  } else if (key === "ano") {
+    from = `${yearOf(today)}-01-01`;
+    to = `${yearOf(today)}-12-31`;
+    label = `Ano ${yearOf(today)}`;
+  } else if (key === "todos") {
+    from = "2000-01-01";
+    to = "2999-12-31";
+    label = "Todo o período";
+  } else {
+    from = monthStart(addMonths(nowMonth, -11));
+    to = monthEnd(nowMonth);
+    label = "Últimos 12 meses";
+  }
+
+  const totalsRows = await db
+    .prepare(
+      `SELECT type, status, SUM(amount_cents) AS total
+       FROM transactions
+       WHERE user_id = ? AND date >= ? AND date <= ?
+       GROUP BY type, status`
+    )
+    .all<{ type: TxType; status: string; total: number }>(userId, from, to);
+
+  let receitas = 0;
+  let despesas = 0;
+  for (const r of totalsRows) {
+    if (r.status !== "confirmado") continue;
+    if (r.type === "receita") receitas += Number(r.total);
+    if (r.type === "despesa") despesas += Number(r.total);
+  }
+
+  const horizon = addMonths(nowMonth, 3);
+  const previstoRows = await db
+    .prepare(
+      `SELECT type, SUM(amount_cents) AS total
+       FROM transactions
+       WHERE user_id = ? AND status = 'previsto' AND date >= ? AND date <= ?
+       GROUP BY type`
+    )
+    .all<{ type: TxType; total: number }>(userId, today, monthEnd(horizon));
+  let previstoReceitas = 0;
+  let previstoDespesas = 0;
+  for (const r of previstoRows) {
+    if (r.type === "receita") previstoReceitas += Number(r.total);
+    if (r.type === "despesa") previstoDespesas += Number(r.total);
+  }
+
+  const chartMonths =
+    key === "ano"
+      ? Array.from({ length: 12 }, (_, i) => `${yearOf(today)}-${String(i + 1).padStart(2, "0")}`)
+      : lastMonths(12, nowMonth);
+
+  const monthlyRows = await db
+    .prepare(
+      `SELECT substr(date, 1, 7) AS month, type, SUM(amount_cents) AS total
+       FROM transactions
+       WHERE user_id = ? AND status = 'confirmado' AND date >= ? AND date <= ?
+       GROUP BY month, type`
+    )
+    .all<{ month: string; type: TxType; total: number }>(
+      userId,
+      monthStart(chartMonths[0]),
+      monthEnd(chartMonths[chartMonths.length - 1])
+    );
+
+  const monthlyMap = new Map<string, { receitas: number; despesas: number }>();
+  for (const m of chartMonths) monthlyMap.set(m, { receitas: 0, despesas: 0 });
+  for (const r of monthlyRows) {
+    const entry = monthlyMap.get(String(r.month));
+    if (!entry) continue;
+    if (r.type === "receita") entry.receitas += Number(r.total);
+    if (r.type === "despesa") entry.despesas += Number(r.total);
+  }
+  const monthly: MonthTotals[] = chartMonths.map((m) => {
+    const entry = monthlyMap.get(m)!;
+    return {
+      month: m,
+      label: monthLabel(m),
+      receitas: entry.receitas,
+      despesas: entry.despesas,
+      saldo: entry.receitas - entry.despesas,
+    };
+  });
+
+  const categoryRows = await db
+    .prepare(
+      `SELECT COALESCE(c.id, 'sem') AS id, COALESCE(c.name, 'Sem categoria') AS name,
+              COALESCE(c.color, '#94a3b8') AS color, SUM(t.amount_cents) AS total
+       FROM transactions t
+       LEFT JOIN categories c ON c.id = t.category_id
+       WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
+         AND t.date >= ? AND t.date <= ?
+       GROUP BY c.id, c.name, c.color
+       ORDER BY total DESC`
+    )
+    .all<{ id: string; name: string; color: string; total: number }>(userId, from, to);
+
+  const methodRows = await db
+    .prepare(
+      `SELECT COALESCE(m.name, a.name, 'Sem forma') AS name, SUM(t.amount_cents) AS total
+       FROM transactions t
+       LEFT JOIN payment_methods m ON m.id = t.method_id
+       LEFT JOIN accounts a ON a.id = t.account_id
+       WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
+         AND t.date >= ? AND t.date <= ?
+       GROUP BY COALESCE(m.name, a.name, 'Sem forma')
+       ORDER BY total DESC
+       LIMIT 10`
+    )
+    .all<{ name: string; total: number }>(userId, from, to);
+
+  const balances = await getBalances(userId);
+  const totalBalance = balances.reduce((acc, item) => acc + item.balance, 0);
+
+  const recentRows = await db
+    .prepare(
+      `SELECT t.*, c.name AS category_name, c.color AS category_color,
+              a.name AS account_name, m.name AS method_name
+       FROM transactions t
+       LEFT JOIN categories c ON c.id = t.category_id
+       LEFT JOIN accounts a ON a.id = t.account_id
+       LEFT JOIN payment_methods m ON m.id = t.method_id
+       WHERE t.user_id = ? AND t.status = 'confirmado' AND t.date <= ?
+       ORDER BY t.date DESC, t.created_at DESC
+       LIMIT 8`
+    )
+    .all<Row>(userId, today);
+
+  const upcomingRows = await db
+    .prepare(
+      `SELECT t.*, c.name AS category_name, c.color AS category_color,
+              a.name AS account_name, m.name AS method_name
+       FROM transactions t
+       LEFT JOIN categories c ON c.id = t.category_id
+       LEFT JOIN accounts a ON a.id = t.account_id
+       LEFT JOIN payment_methods m ON m.id = t.method_id
+       WHERE t.user_id = ? AND t.status = 'previsto' AND t.date >= ?
+       ORDER BY t.date ASC
+       LIMIT 8`
+    )
+    .all<Row>(userId, today);
+
+  const pending = await db
+    .prepare("SELECT COUNT(*) AS total FROM inbox WHERE user_id = ? AND status = 'pendente'")
+    .get<{ total: number }>(userId);
+
+  return {
+    period: { from, to, label, key },
+    totals: {
+      receitas,
+      despesas,
+      resultado: receitas - despesas,
+      previstoReceitas,
+      previstoDespesas,
+    },
+    balances,
+    totalBalance,
+    monthly,
+    byCategory: categoryRows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      color: String(r.color),
+      total: Number(r.total),
+    })),
+    byMethod: methodRows.map((r) => ({ name: String(r.name), total: Number(r.total) })),
+    upcoming: upcomingRows.map(mapTransaction),
+    recent: recentRows.map(mapTransaction),
+    pendingInbox: Number(pending?.total ?? 0),
+    months: await getMonthOptions(userId),
+  };
+}

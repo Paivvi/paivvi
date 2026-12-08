@@ -1,0 +1,24 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { getTransactions } from "@/lib/queries";
+import { insertTransaction, normalizeTxInput } from "@/lib/tx";
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  return NextResponse.json({ transactions: await getTransactions(user.id) });
+}
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return NextResponse.json({ error: "Corpo inválido." }, { status: 400 });
+
+  const normalized = await normalizeTxInput(body, user.id);
+  if (!normalized.ok) return NextResponse.json({ error: normalized.error }, { status: 400 });
+
+  const id = await insertTransaction(user.id, normalized.value);
+  return NextResponse.json({ ok: true, id });
+}

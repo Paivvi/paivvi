@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { PALETTE } from "@/lib/defaults";
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const name = String(body?.name ?? "").trim();
+  const type = body?.type === "receita" ? "receita" : body?.type === "despesa" ? "despesa" : null;
+  if (name.length < 1) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
+  if (!type) return NextResponse.json({ error: "Tipo inválido." }, { status: 400 });
+
+  const db = getDb();
+  const count = await db
+    .prepare("SELECT COUNT(*) AS total FROM categories WHERE user_id = ?")
+    .get<{ total: number }>(user.id);
+  const color = String(body?.color ?? PALETTE[Number(count?.total ?? 0) % PALETTE.length]);
+
+  const id = crypto.randomUUID();
+  await db
+    .prepare("INSERT INTO categories (id, user_id, name, type, color) VALUES (?, ?, ?, ?, ?)")
+    .run(id, user.id, name.slice(0, 60), type, color);
+  return NextResponse.json({ ok: true, id });
+}

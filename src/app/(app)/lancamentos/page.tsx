@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { TransactionsLoader } from "@/components/transactions-loader";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Lançamentos",
+};
+
+export default async function TransactionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ new?: string; status?: string }>;
+}) {
+  const params = await searchParams;
+
+  return (
+    <TransactionsLoader
+      initialOpen={params.new === "1"}
+      initialStatus={params.status === "previsto" ? "previsto" : ""}
+    />
+  );
+}

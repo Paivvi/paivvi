@@ -1,0 +1,24 @@
+import crypto from "node:crypto";
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [salt, hash] = (stored || "").split(":");
+  if (!salt || !hash) return false;
+  const candidate = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(hash, "hex");
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
+export function newToken(bytes = 32): string {
+  return crypto.randomBytes(bytes).toString("hex");
+}
+
+export function generateResetCode(): string {
+  return String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+}

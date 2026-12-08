@@ -1,0 +1,155 @@
+export type TxType = "receita" | "despesa";
+export type TxStatus = "confirmado" | "previsto";
+export type AccountKind = "bank" | "cash" | "benefit" | "investment" | "card";
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  password_hash: string;
+  capture_token: string;
+  created_at: string;
+}
+
+export interface Category {
+  id: string;
+  user_id: string;
+  name: string;
+  type: TxType;
+  color: string | null;
+  icon: string | null;
+  archived: number;
+}
+
+export interface Account {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: AccountKind;
+  initial_balance_cents: number;
+  is_food_benefit: number;
+  archived: number;
+}
+
+export interface PaymentMethod {
+  id: string;
+  user_id: string;
+  name: string;
+  archived: number;
+}
+
+export interface Transaction {
+  id: string;
+  user_id: string;
+  type: TxType;
+  date: string;
+  amount_cents: number;
+  description: string;
+  category_id: string | null;
+  account_id: string | null;
+  method_id: string | null;
+  status: TxStatus;
+  source: string;
+  external_id: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransactionRow {
+  id: string;
+  type: TxType;
+  date: string;
+  amount_cents: number;
+  description: string;
+  category_id: string | null;
+  account_id: string | null;
+  method_id: string | null;
+  status: TxStatus;
+  notes: string | null;
+  category_name: string | null;
+  category_color: string | null;
+  account_name: string | null;
+  method_name: string | null;
+}
+
+export interface TransactionView extends TransactionRow {
+  user_id: string;
+  source: string;
+  external_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Compact wire format for the transactions page. Keeps the RSC payload small
+ * when sending thousands of rows to the client.
+ * [id, type, date, amount_cents, description, categoryIndex, accountIndex,
+ *  methodIndex, status, notes]
+ */
+export type CompactTransaction = [
+  string,
+  0 | 1,
+  string,
+  number,
+  string,
+  number,
+  number,
+  number,
+  0 | 1,
+  string | null,
+];
+
+export interface InboxItem {
+  id: string;
+  user_id: string;
+  raw_text: string;
+  parsed_amount_cents: number | null;
+  parsed_type: TxType | null;
+  parsed_date: string | null;
+  status: "pendente" | "aceito" | "descartado";
+  created_at: string;
+}
+
+export interface RecurringRule {
+  id: string;
+  user_id: string;
+  type: TxType;
+  amount_cents: number;
+  description: string;
+  category_id: string | null;
+  account_id: string | null;
+  method_id: string | null;
+  frequency: string;
+  next_date: string | null;
+  active: number;
+  external_id: string | null;
+}
+
+export interface MonthTotals {
+  month: string;
+  label: string;
+  receitas: number;
+  despesas: number;
+  saldo: number;
+}
+
+export interface DashboardData {
+  period: { from: string; to: string; label: string; key: string };
+  totals: {
+    receitas: number;
+    despesas: number;
+    resultado: number;
+    previstoReceitas: number;
+    previstoDespesas: number;
+  };
+  balances: Array<{ account: Account; balance: number }>;
+  totalBalance: number;
+  monthly: MonthTotals[];
+  byCategory: Array<{ id: string; name: string; color: string; total: number }>;
+  byMethod: Array<{ name: string; total: number }>;
+  upcoming: TransactionView[];
+  recent: TransactionView[];
+  pendingInbox: number;
+  months: string[];
+}

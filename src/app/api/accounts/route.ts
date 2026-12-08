@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { parseMoneyToCents } from "@/lib/money";
+
+const KINDS = ["bank", "cash", "benefit", "investment", "card"];
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const name = String(body?.name ?? "").trim();
+  const kind = KINDS.includes(String(body?.kind)) ? String(body?.kind) : "bank";
+  if (!name) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
+
+  const cents =
+    typeof body?.initial_balance_cents === "number"
+      ? Math.round(body.initial_balance_cents)
+      : parseMoneyToCents(String(body?.initial_balance ?? "")) ?? 0;
+
+  const id = crypto.randomUUID();
+  await getDb()
+    .prepare(
+      "INSERT INTO accounts (id, user_id, name, kind, initial_balance_cents, is_food_benefit) VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    .run(id, user.id, name.slice(0, 60), kind, cents, kind === "benefit" ? 1 : 0);
+
+  return NextResponse.json({ ok: true, id });
+}

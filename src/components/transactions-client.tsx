@@ -1,0 +1,474 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { TransactionModal } from "@/components/transaction-modal";
+import { formatBRL } from "@/lib/money";
+import { formatBR, monthLabelLong } from "@/lib/dates";
+import type {
+  Account,
+  Category,
+  CompactTransaction,
+  PaymentMethod,
+  TransactionRow,
+  TxType,
+} from "@/lib/types";
+
+export function TransactionsClient({
+  transactions,
+  categories,
+  accounts,
+  methods,
+  lookupCategories,
+  lookupAccounts,
+  lookupMethods,
+  months,
+  initialOpen,
+  initialStatus,
+  fixedType,
+}: {
+  transactions: CompactTransaction[];
+  categories: Category[];
+  accounts: Account[];
+  methods: PaymentMethod[];
+  lookupCategories: Category[];
+  lookupAccounts: Account[];
+  lookupMethods: PaymentMethod[];
+  months: string[];
+  initialOpen: boolean;
+  initialStatus: string;
+  fixedType?: TxType;
+}) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [month, setMonth] = useState("");
+  const [type, setType] = useState<"" | TxType>(fixedType ?? "");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState(initialStatus);
+  const [visible, setVisible] = useState(60);
+  const [open, setOpen] = useState(initialOpen);
+  const [editing, setEditing] = useState<TransactionRow | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const rows = useMemo(() => {
+    return transactions.map(
+      ([
+        id,
+        rowType,
+        date,
+        amountCents,
+        description,
+        categoryIndex,
+        accountIndex,
+        methodIndex,
+        rowStatus,
+        notes,
+      ]): TransactionRow => {
+        const category = categoryIndex >= 0 ? lookupCategories[categoryIndex] : undefined;
+        const account = accountIndex >= 0 ? lookupAccounts[accountIndex] : undefined;
+        const method = methodIndex >= 0 ? lookupMethods[methodIndex] : undefined;
+        return {
+          id,
+          type: rowType === 1 ? "receita" : "despesa",
+          date,
+          amount_cents: amountCents,
+          description,
+          category_id: category?.id ?? null,
+          account_id: account?.id ?? null,
+          method_id: method?.id ?? null,
+          status: rowStatus === 1 ? "confirmado" : "previsto",
+          notes,
+          category_name: category?.name ?? null,
+          category_color: category?.color ?? null,
+          account_name: account?.name ?? null,
+          method_name: method?.name ?? null,
+        };
+      }
+    );
+  }, [transactions, lookupCategories, lookupAccounts, lookupMethods]);
+
+  useEffect(() => {
+    setVisible(60);
+  }, [query, month, type, category, status, fixedType]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const activeType = fixedType ?? type;
+    return rows.filter((tx) => {
+      if (month && tx.date.slice(0, 7) !== month) return false;
+      if (activeType && tx.type !== activeType) return false;
+      if (category && tx.category_id !== category) return false;
+      if (status && tx.status !== status) return false;
+      if (needle) {
+        const haystack =
+          `${tx.description} ${tx.category_name ?? ""} ${tx.account_name ?? ""} ${tx.method_name ?? ""}`.toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [rows, query, month, type, category, status, fixedType]);
+
+  const totals = useMemo(() => {
+    let receitas = 0;
+    let despesas = 0;
+    for (const tx of filtered) {
+      if (tx.type === "receita") receitas += tx.amount_cents;
+      else despesas += tx.amount_cents;
+    }
+    return { receitas, despesas };
+  }, [filtered]);
+
+  const visibleRows = filtered.slice(0, visible);
+  const hasFilters = Boolean(query || month || (!fixedType && type) || category || status);
+
+  function clearFilters() {
+    setQuery("");
+    setMonth("");
+    setType(fixedType ?? "");
+    setCategory("");
+    setStatus("");
+  }
+
+  function openNew() {
+    setEditing(null);
+    setOpen(true);
+  }
+
+  function openEdit(tx: TransactionRow) {
+    setEditing(tx);
+    setOpen(true);
+  }
+
+  async function remove(tx: TransactionRow) {
+    const label = tx.description || tx.category_name || "este lançamento";
+    if (!window.confirm(`Excluir "${label}"? Essa ação não pode ser desfeita.`)) return;
+    setDeleting(tx.id);
+    try {
+      const res = await fetch(`/api/transactions/${tx.id}`, { method: "DELETE" });
+      if (res.ok) router.refresh();
+      else window.alert("Não foi possível excluir.");
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  const despesas = categories.filter((item) => item.type === "despesa");
+  const receitas = categories.filter((item) => item.type === "receita");
+  const showDespesas = fixedType !== "receita";
+  const showReceitas = fixedType !== "despesa";
+  const pageTitle =
+    fixedType === "receita" ? "Receitas" : fixedType === "despesa" ? "Despesas" : "Lançamentos";
+  const pageNoun =
+    fixedType === "receita" ? "receitas" : fixedType === "despesa" ? "despesas" : "lançamentos";
+  const newLabel =
+    fixedType === "receita"
+      ? "Nova receita"
+      : fixedType === "despesa"
+        ? "Nova despesa"
+        : "Novo lançamento";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">
+            Movimentações
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{pageTitle}</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {filtered.length} de {rows.length} {pageNoun}
+          </p>
+        </div>
+        <Button onClick={openNew} className="self-start sm:self-auto">
+          <Plus className="h-4 w-4" /> {newLabel}
+        </Button>
+      </div>
+
+      <Card className="p-3 sm:p-4">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+          <div className="relative xl:col-span-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              className="input pl-9"
+              placeholder="Buscar descrição, categoria, conta..."
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <select className="select" value={month} onChange={(event) => setMonth(event.target.value)}>
+            <option value="">Todos os meses</option>
+            {months.map((item) => (
+              <option key={item} value={item}>
+                {monthLabelLong(item)}
+              </option>
+            ))}
+          </select>
+          {!fixedType ? (
+            <select
+              className="select"
+              value={type}
+              onChange={(event) => setType(event.target.value as "" | TxType)}
+            >
+              <option value="">Receitas e despesas</option>
+              <option value="despesa">Só despesas</option>
+              <option value="receita">Só receitas</option>
+            </select>
+          ) : null}
+          <select
+            className="select"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            <option value="">Todas as categorias</option>
+            {showDespesas ? (
+              <optgroup label="Despesas">
+                {despesas.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {showReceitas ? (
+              <optgroup label="Receitas">
+                {receitas.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
+          <select className="select" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="">Todos os status</option>
+            <option value="confirmado">Confirmados</option>
+            <option value="previsto">Previstos</option>
+          </select>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+          {fixedType ? (
+            <span>
+              Total de {pageNoun}:{" "}
+              <strong className={fixedType === "receita" ? "text-brand-600" : "text-rose-600"}>
+                {formatBRL(fixedType === "receita" ? totals.receitas : totals.despesas)}
+              </strong>
+            </span>
+          ) : (
+            <>
+              <span>
+                Resultado do filtro:{" "}
+                <strong className={totals.receitas - totals.despesas >= 0 ? "text-brand-600" : "text-rose-600"}>
+                  {formatBRL(totals.receitas - totals.despesas)}
+                </strong>
+              </span>
+              <span>Receitas {formatBRL(totals.receitas)}</span>
+              <span>Despesas {formatBRL(totals.despesas)}</span>
+            </>
+          )}
+          {hasFilters ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="ml-auto font-semibold text-brand-700 hover:underline"
+            >
+              Limpar filtros
+            </button>
+          ) : null}
+        </div>
+      </Card>
+
+      {filtered.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Search className="h-9 w-9" />}
+            title={`Nenhuma ${fixedType === "receita" ? "receita" : fixedType === "despesa" ? "despesa" : "lançamento"} encontrada`}
+            description="Ajuste os filtros ou adicione um novo lançamento."
+            action={
+              <Button variant="secondary" onClick={clearFilters}>
+                Limpar filtros
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-[10px] uppercase tracking-wider text-slate-400">
+                  <th className="px-5 py-3 font-medium">Data</th>
+                  <th className="px-3 py-3 font-medium">Descrição</th>
+                  <th className="px-3 py-3 font-medium">Categoria</th>
+                  <th className="px-3 py-3 font-medium">Conta / forma</th>
+                  <th className="px-3 py-3 font-medium">Status</th>
+                  <th className="px-3 py-3 text-right font-medium">Valor</th>
+                  <th className="px-5 py-3 text-right font-medium">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleRows.map((tx) => (
+                  <tr key={tx.id} className="group transition hover:bg-slate-50/70">
+                    <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">
+                      {formatBR(tx.date)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2">
+                        {tx.type === "receita" ? (
+                          <ArrowUpCircle className="h-4 w-4 shrink-0 text-brand-500" />
+                        ) : (
+                          <ArrowDownCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                        )}
+                        <span className="max-w-[260px] truncate font-medium text-slate-800">
+                          {tx.description || tx.category_name || "Lançamento"}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      {tx.category_name ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: tx.category_color ?? "#94a3b8" }}
+                          />
+                          {tx.category_name}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-xs text-slate-500">
+                      {tx.account_name ?? "—"}
+                      {tx.method_name ? ` · ${tx.method_name}` : ""}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Badge tone={tx.status === "confirmado" ? "brand" : "amber"}>
+                        {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
+                      </Badge>
+                    </td>
+                    <td
+                      className={`whitespace-nowrap px-3 py-3 text-right font-semibold ${
+                        tx.type === "receita" ? "text-brand-600" : "text-slate-900"
+                      }`}
+                    >
+                      {tx.type === "receita" ? "+" : "−"} {formatBRL(tx.amount_cents)}
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center justify-end gap-1 opacity-0 transition group-hover:opacity-100">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEdit(tx)}
+                          aria-label="Editar"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => remove(tx)}
+                          disabled={deleting === tx.id}
+                          aria-label="Excluir"
+                          className="text-rose-500 hover:bg-rose-50"
+                        >
+                          {deleting === tx.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {visibleRows.map((tx) => (
+              <li key={tx.id} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {tx.type === "receita" ? (
+                      <ArrowUpCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
+                    ) : (
+                      <ArrowDownCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800">
+                        {tx.description || tx.category_name || "Lançamento"}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                        {formatBR(tx.date)} · {tx.category_name ?? "Sem categoria"}
+                        {tx.account_name ? ` · ${tx.account_name}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 text-sm font-semibold ${
+                      tx.type === "receita" ? "text-brand-600" : "text-slate-900"
+                    }`}
+                  >
+                    {tx.type === "receita" ? "+" : "−"} {formatBRL(tx.amount_cents)}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                  <Badge tone={tx.status === "confirmado" ? "brand" : "amber"}>
+                    {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
+                  </Badge>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => openEdit(tx)}>
+                      <Pencil className="h-3.5 w-3.5" /> Editar
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => remove(tx)}
+                      disabled={deleting === tx.id}
+                      className="text-rose-500"
+                    >
+                      {deleting === tx.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {filtered.length > visible ? (
+            <div className="border-t border-slate-100 p-4 text-center">
+              <Button variant="secondary" onClick={() => setVisible((value) => value + 80)}>
+                Mostrar mais ({filtered.length - visible} restantes)
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      )}
+
+      <TransactionModal
+        open={open}
+        onClose={() => setOpen(false)}
+        categories={categories}
+        accounts={accounts}
+        methods={methods}
+        initial={editing}
+        initialType={fixedType}
+      />
+    </div>
+  );
+}

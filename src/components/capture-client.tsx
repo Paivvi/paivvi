@@ -1,0 +1,419 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Check,
+  ChevronDown,
+  ClipboardPaste,
+  Loader2,
+  Smartphone,
+  Trash2,
+  Wand2,
+} from "lucide-react";
+import { Button, Card, CardHeader, Field } from "@/components/ui";
+import { cn } from "@/lib/cn";
+import { todayISO } from "@/lib/dates";
+import { centsToInput, formatBRL, parseMoneyToCents } from "@/lib/money";
+import { parseCapture } from "@/lib/parse-capture";
+import type {
+  Account,
+  Category,
+  InboxItem,
+  PaymentMethod,
+  TxStatus,
+  TxType,
+} from "@/lib/types";
+
+export function CaptureClient({
+  categories,
+  accounts,
+  methods,
+  inbox,
+}: {
+  categories: Category[];
+  accounts: Account[];
+  methods: PaymentMethod[];
+  inbox: InboxItem[];
+}) {
+  const router = useRouter();
+  const amountRef = useRef<HTMLInputElement>(null);
+
+  const [type, setType] = useState<TxType>("despesa");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+  const [date, setDate] = useState(todayISO());
+  const [categoryId, setCategoryId] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [methodId, setMethodId] = useState("");
+  const [status, setStatus] = useState<TxStatus>("confirmado");
+  const [showDetails, setShowDetails] = useState(false);
+
+  const [pasteText, setPasteText] = useState("");
+  const [items, setItems] = useState<InboxItem[]>(inbox);
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [busyItem, setBusyItem] = useState<string | null>(null);
+
+  const typeCategories = categories.filter((category) => category.type === type);
+
+  function changeType(next: TxType) {
+    setType(next);
+    const current = categories.find((category) => category.id === categoryId);
+    if (current && current.type !== next) setCategoryId("");
+  }
+
+  async function save() {
+    setError(null);
+    setSaved(null);
+    const cents = parseMoneyToCents(amount);
+    if (cents === null || cents === 0) {
+      setError("Informe um valor maior que zero.");
+      amountRef.current?.focus();
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          amount: centsToInput(cents),
+          date,
+          description,
+          category_id: categoryId || null,
+          account_id: accountId || null,
+          method_id: methodId || null,
+          status,
+          source: "captura",
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Não foi possível salvar.");
+        return;
+      }
+      setSaved(`${type === "receita" ? "Receita" : "Despesa"} de ${formatBRL(cents)} salva!`);
+      setAmount("");
+      setDescription("");
+      amountRef.current?.focus();
+      router.refresh();
+      window.setTimeout(() => setSaved(null), 4000);
+    } catch {
+      setError("Falha de conexão. Tente novamente.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function interpret(text: string) {
+    const parsed = parseCapture(text);
+    if (parsed.amount_cents) setAmount(centsToInput(parsed.amount_cents));
+    if (parsed.type) setType(parsed.type);
+    if (parsed.description) setDescription(parsed.description);
+    if (parsed.date) setDate(parsed.date);
+    setError(null);
+    amountRef.current?.focus();
+  }
+
+  async function accept(item: InboxItem) {
+    setBusyItem(item.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/inbox/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "accept" }),
+      });
+      if (!res.ok) {
+        setError("Não foi possível adicionar a captura.");
+        return;
+      }
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      router.refresh();
+    } finally {
+      setBusyItem(null);
+    }
+  }
+
+  async function discard(item: InboxItem) {
+    setBusyItem(item.id);
+    try {
+      const res = await fetch(`/api/inbox/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "discard" }),
+      });
+      if (res.ok) setItems((current) => current.filter((entry) => entry.id !== item.id));
+    } finally {
+      setBusyItem(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">
+          Rápido
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Captura</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Registre um lançamento em poucos toques — ou cole a notificação do banco.
+        </p>
+      </div>
+
+      <Card className="p-5">
+        <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => changeType("despesa")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition",
+              type === "despesa" ? "bg-white text-rose-600 shadow-sm" : "text-slate-500"
+            )}
+          >
+            <ArrowDownCircle className="h-4 w-4" /> Despesa
+          </button>
+          <button
+            type="button"
+            onClick={() => changeType("receita")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition",
+              type === "receita" ? "bg-white text-brand-600 shadow-sm" : "text-slate-500"
+            )}
+          >
+            <ArrowUpCircle className="h-4 w-4" /> Receita
+          </button>
+        </div>
+
+        <div className="mt-4">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl font-semibold text-slate-400">
+              R$
+            </span>
+            <input
+              ref={amountRef}
+              className={cn(
+                "input h-16 pl-12 text-3xl font-semibold tracking-tight",
+                type === "receita" ? "text-brand-600" : "text-slate-900"
+              )}
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              placeholder="0,00"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3">
+          <input
+            className="input"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="Descrição (ex.: mercado, pix, salário)"
+          />
+        </div>
+
+        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
+          {typeCategories.map((category) => {
+            const selected = categoryId === category.id;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => setCategoryId(selected ? "" : category.id)}
+                className={cn(
+                  "chip shrink-0",
+                  selected && "border-brand-500 bg-brand-50 text-brand-700"
+                )}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: category.color ?? "#94a3b8" }}
+                />
+                {category.name}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowDetails((value) => !value)}
+          className="mt-4 flex w-full items-center justify-between text-xs font-semibold text-slate-500"
+        >
+          Mais detalhes
+          <ChevronDown className={cn("h-4 w-4 transition", showDetails && "rotate-180")} />
+        </button>
+
+        {showDetails ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Data">
+              <input
+                className="input"
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </Field>
+            <Field label="Status">
+              <select
+                className="select"
+                value={status}
+                onChange={(event) => setStatus(event.target.value as TxStatus)}
+              >
+                <option value="confirmado">Confirmado</option>
+                <option value="previsto">Previsto</option>
+              </select>
+            </Field>
+            <Field label="Conta">
+              <select
+                className="select"
+                value={accountId}
+                onChange={(event) => setAccountId(event.target.value)}
+              >
+                <option value="">Sem conta</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Forma de pagamento">
+              <select
+                className="select"
+                value={methodId}
+                onChange={(event) => setMethodId(event.target.value)}
+              >
+                <option value="">Sem forma</option>
+                {methods.map((method) => (
+                  <option key={method.id} value={method.id}>
+                    {method.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="mt-3 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+            {error}
+          </div>
+        ) : null}
+        {saved ? (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-brand-100 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700">
+            <Check className="h-4 w-4" /> {saved}
+          </div>
+        ) : null}
+
+        <Button className="mt-4 h-14 w-full text-base" onClick={save} disabled={saving}>
+          {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}
+          Salvar lançamento
+        </Button>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Colar notificação do banco"
+          subtitle="Copie o texto do Pix, compra ou comprovante e deixe o app interpretar"
+        />
+        <div className="space-y-3 p-5 pt-3">
+          <textarea
+            className="input min-h-[90px] py-2"
+            value={pasteText}
+            onChange={(event) => setPasteText(event.target.value)}
+            placeholder="Ex.: Pix enviado de R$ 45,90 para Mercado Silva em 05/12"
+          />
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => interpret(pasteText)}
+            disabled={!pasteText.trim()}
+          >
+            <Wand2 className="h-4 w-4 text-brand-600" /> Interpretar e preencher
+          </Button>
+        </div>
+      </Card>
+
+      {items.length > 0 ? (
+        <Card>
+          <CardHeader
+            title={`Capturas pendentes (${items.length})`}
+            subtitle="Enviadas pelo atalho ou pelo app"
+          />
+          <ul className="space-y-3 p-5 pt-3">
+            {items.map((item) => (
+              <li key={item.id} className="rounded-xl border border-slate-200 p-3">
+                <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                  {item.raw_text}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-800">
+                    {item.parsed_amount_cents ? formatBRL(item.parsed_amount_cents) : "sem valor"}
+                    {item.parsed_type ? (
+                      <span className="ml-1.5 text-[11px] font-normal text-slate-400">
+                        {item.parsed_type === "receita" ? "receita" : "despesa"}
+                      </span>
+                    ) : null}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => interpret(item.raw_text)}>
+                      <ClipboardPaste className="h-3.5 w-3.5" /> Revisar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => accept(item)}
+                      disabled={!item.parsed_amount_cents || busyItem === item.id}
+                    >
+                      {busyItem === item.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : null}
+                      Adicionar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => discard(item)}
+                      disabled={busyItem === item.id}
+                      className="text-rose-500"
+                      aria-label="Descartar"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card className="flex items-center gap-3 p-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+          <Smartphone className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-slate-800">Quer capturar do iPhone?</p>
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            Configure um Atalho para enviar o texto da notificação em 1 toque.
+          </p>
+        </div>
+        <a
+          href="/config#atalho"
+          className="shrink-0 text-xs font-semibold text-brand-700 hover:underline"
+        >
+          Configurar
+        </a>
+      </Card>
+    </div>
+  );
+}

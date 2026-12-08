@@ -1,0 +1,272 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowDownCircle, ArrowUpCircle, Loader2 } from "lucide-react";
+import { Modal, Button, Field } from "@/components/ui";
+import { todayISO } from "@/lib/dates";
+import { centsToInput, parseMoneyToCents } from "@/lib/money";
+import type { Account, Category, PaymentMethod, TransactionRow, TxStatus, TxType } from "@/lib/types";
+
+export function TransactionModal({
+  open,
+  onClose,
+  categories,
+  accounts,
+  methods,
+  initial,
+  initialType,
+}: {
+  open: boolean;
+  onClose: () => void;
+  categories: Category[];
+  accounts: Account[];
+  methods: PaymentMethod[];
+  initial?: TransactionRow | null;
+  initialType?: TxType;
+}) {
+  const router = useRouter();
+  const [type, setType] = useState<TxType>("despesa");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(todayISO());
+  const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [methodId, setMethodId] = useState("");
+  const [status, setStatus] = useState<TxStatus>("confirmado");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    if (initial) {
+      setType(initial.type);
+      setAmount(centsToInput(initial.amount_cents));
+      setDate(initial.date);
+      setDescription(initial.description);
+      setCategoryId(initial.category_id ?? "");
+      setAccountId(initial.account_id ?? "");
+      setMethodId(initial.method_id ?? "");
+      setStatus(initial.status);
+      setNotes(initial.notes ?? "");
+    } else {
+      setType(initialType ?? "despesa");
+      setAmount("");
+      setDate(todayISO());
+      setDescription("");
+      setCategoryId("");
+      setAccountId("");
+      setMethodId("");
+      setStatus("confirmado");
+      setNotes("");
+    }
+  }, [open, initial, initialType]);
+
+  const typeCategories = categories.filter((category) => category.type === type);
+
+  function changeType(next: TxType) {
+    setType(next);
+    const current = categories.find((category) => category.id === categoryId);
+    if (current && current.type !== next) setCategoryId("");
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+
+    const cents = parseMoneyToCents(amount);
+    if (cents === null || cents === 0) {
+      setError("Informe um valor maior que zero.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch(initial ? `/api/transactions/${initial.id}` : "/api/transactions", {
+        method: initial ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          amount: centsToInput(cents),
+          date,
+          description,
+          category_id: categoryId || null,
+          account_id: accountId || null,
+          method_id: methodId || null,
+          status,
+          notes,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Não foi possível salvar.");
+        return;
+      }
+      onClose();
+      router.refresh();
+    } catch {
+      setError("Falha de conexão. Tente novamente.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={initial ? "Editar lançamento" : "Novo lançamento"}
+      description={
+        initial
+          ? "Atualize os dados e salve."
+          : "Registre uma receita ou despesa em poucos segundos."
+      }
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => changeType("despesa")}
+            className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
+              type === "despesa" ? "bg-white text-rose-600 shadow-sm" : "text-slate-500"
+            }`}
+          >
+            <ArrowDownCircle className="h-4 w-4" /> Despesa
+          </button>
+          <button
+            type="button"
+            onClick={() => changeType("receita")}
+            className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
+              type === "receita" ? "bg-white text-brand-600 shadow-sm" : "text-slate-500"
+            }`}
+          >
+            <ArrowUpCircle className="h-4 w-4" /> Receita
+          </button>
+        </div>
+
+        <Field label="Valor">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-slate-400">
+              R$
+            </span>
+            <input
+              className={`input h-14 pl-12 text-2xl font-semibold ${
+                type === "receita" ? "text-brand-600" : "text-slate-900"
+              }`}
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              placeholder="0,00"
+              autoFocus
+              required
+            />
+          </div>
+        </Field>
+
+        <Field label="Descrição">
+          <input
+            className="input"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="Ex.: mercado, pix para João, salário"
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Data">
+            <input
+              className="input"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+              required
+            />
+          </Field>
+          <Field label="Status">
+            <select
+              className="select"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as TxStatus)}
+            >
+              <option value="confirmado">Confirmado</option>
+              <option value="previsto">Previsto</option>
+            </select>
+          </Field>
+        </div>
+
+        <Field label="Categoria">
+          <select
+            className="select"
+            value={categoryId}
+            onChange={(event) => setCategoryId(event.target.value)}
+          >
+            <option value="">Sem categoria</option>
+            {typeCategories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Conta">
+            <select
+              className="select"
+              value={accountId}
+              onChange={(event) => setAccountId(event.target.value)}
+            >
+              <option value="">Sem conta</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Forma">
+            <select
+              className="select"
+              value={methodId}
+              onChange={(event) => setMethodId(event.target.value)}
+            >
+              <option value="">Sem forma</option>
+              {methods.map((method) => (
+                <option key={method.id} value={method.id}>
+                  {method.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <Field label="Observações (opcional)">
+          <textarea
+            className="input min-h-[70px] py-2"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="Algum detalhe para lembrar depois"
+          />
+        </Field>
+
+        {error ? (
+          <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={saving} className="min-w-[120px]">
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {initial ? "Salvar" : "Adicionar"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
