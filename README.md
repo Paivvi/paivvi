@@ -187,7 +187,12 @@ data/finance.db         banco SQLite antigo (ignorado pelo git, só para migraç
 - A planilha original estava **pública na internet** (qualquer pessoa com o link lia os
   dados). Depois de importar, vá em **Compartilhar → Acesso geral → Restrito**.
 - O endpoint de captura usa um token secreto. Não compartilhe a URL.
-- Senhas são guardadas com `scrypt`; sessões em cookie `httpOnly`.
+- Senhas são guardadas com `scrypt`; sessões usam token aleatório em cookie
+  `httpOnly` (não um JWT), o que permite revogar o acesso na hora ao trocar a senha.
+- A sessão é deslizante: vale 30 dias a partir do **último acesso** e é renovada no
+  cookie e no banco a cada visita.
+- O repositório é público apenas com o código: credenciais ficam em `.env.local`
+  (ignorado) e nas variáveis de ambiente da Vercel.
 - Nunca guarde senha de banco, cartão ou código de acesso dentro do app.
 
 ## Próximos passos sugeridos

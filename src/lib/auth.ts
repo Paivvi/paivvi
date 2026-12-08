@@ -2,10 +2,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
 import { newToken } from "./password";
+import {
+  SESSION_COOKIE as COOKIE,
+  SESSION_MAX_AGE_SECONDS as MAX_AGE_SECONDS,
+  SESSION_RENEW_WINDOW_SECONDS,
+} from "./session-config";
 import type { User } from "./types";
-
-const COOKIE = "paivvi_session";
-const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export async function createSession(userId: string): Promise<void> {
   const db = getDb();
@@ -40,13 +42,27 @@ export async function getCurrentUser(): Promise<User | null> {
   const token = store.get(COOKIE)?.value;
   if (!token) return null;
 
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const nextExpiry = new Date(now.getTime() + MAX_AGE_SECONDS * 1000).toISOString();
+  const renewBefore = new Date(
+    now.getTime() + (MAX_AGE_SECONDS - SESSION_RENEW_WINDOW_SECONDS) * 1000
+  ).toISOString();
+
+  // Sessão deslizante: estende a validade no banco (no máximo uma vez por dia)
+  // e devolve o usuário apenas se a sessão ainda era válida no momento do acesso.
   const row = await getDb()
     .prepare(
-      `SELECT u.* FROM sessions s
+      `WITH renewed AS (
+         UPDATE sessions
+         SET expires_at = ?
+         WHERE token = ? AND expires_at > ? AND expires_at < ?
+       )
+       SELECT u.* FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ? AND s.expires_at > ?`
     )
-    .get<User>(token, new Date().toISOString());
+    .get<User>(nextExpiry, token, nowIso, renewBefore, token, nowIso);
 
   return row ?? null;
 }
