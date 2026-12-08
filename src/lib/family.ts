@@ -79,7 +79,7 @@ export async function getFamilyOverview(user: SessionUser): Promise<FamilyOvervi
   return {
     owner: owner ?? { id: ownerId, name: user.name, email: user.email },
     members: members.map((member) => ({ ...member })),
-    invites: invites.map((invite) => ({ ...invite })),
+    invites: user.isOwner ? invites.map((invite) => ({ ...invite })) : [],
     isOwner: user.isOwner,
   };
 }
