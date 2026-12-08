@@ -198,7 +198,7 @@ export function AuthForm() {
             width={1324}
             height={561}
             priority
-            className="h-10 w-auto"
+            className="h-11 w-auto"
           />
           <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.18em] text-brand-950/90">
             controle pessoal
@@ -244,7 +244,7 @@ export function AuthForm() {
               width={1324}
               height={561}
               priority
-              className="h-9 w-auto"
+              className="h-10 w-auto"
             />
           </div>
 

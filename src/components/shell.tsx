@@ -85,7 +85,7 @@ export function Shell({
             width={1324}
             height={561}
             priority
-            className="h-8 w-auto self-start"
+            className="h-9 w-auto self-start"
           />
           <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-brand-950/90">
             controle pessoal
@@ -151,7 +151,7 @@ export function Shell({
               width={1324}
               height={561}
               priority
-              className="h-6 w-auto"
+              className="h-7 w-auto"
             />
           </div>
           <Link
