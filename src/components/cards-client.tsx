@@ -1,0 +1,332 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Loader2,
+  ReceiptText,
+  Settings2,
+} from "lucide-react";
+import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
+import { addMonths, formatBR, monthLabelLong } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import type { CardOverview, PaymentMethod, TransactionView } from "@/lib/types";
+
+export function CardsClient({
+  overview,
+  methods,
+}: {
+  overview: CardOverview;
+  methods: PaymentMethod[];
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  function goMonth(month: string) {
+    router.push(`/cartoes?mes=${month}`);
+  }
+
+  async function togglePaid(methodId: string, paid: boolean) {
+    const card = overview.cards.find((item) => item.method.id === methodId);
+    const label = card?.method.name ?? "este cartão";
+    const message = paid
+      ? `Marcar a fatura de ${label} em ${monthLabelLong(overview.month)} como paga?\n\nOs lançamentos previstos deste cartão no mês serão confirmados.`
+      : `Desmarcar a fatura de ${label} como paga? Os lançamentos já confirmados continuam confirmados.`;
+    if (!window.confirm(message)) return;
+
+    setBusy(methodId);
+    setError(null);
+    try {
+      const res = await fetch("/api/cards/paid", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ methodId, month: overview.month, paid }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Não foi possível atualizar a fatura.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Falha de conexão. Tente novamente.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleCard(method: PaymentMethod) {
+    setBusy(method.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/methods/${method.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_credit_card: !method.is_credit_card }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Não foi possível salvar.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Falha de conexão. Tente novamente.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const byMethod = new Map<string, TransactionView[]>();
+  for (const tx of overview.transactions) {
+    const key = tx.method_id ?? "sem";
+    const list = byMethod.get(key) ?? [];
+    list.push(tx);
+    byMethod.set(key, list);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">
+            Faturas
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Cartões</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {monthLabelLong(overview.month)} · {formatBRL(overview.total)} no total
+            {overview.previsto > 0 ? ` · ${formatBRL(overview.previsto)} previsto` : ""}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 rounded-xl border border-brand-100 bg-white p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => goMonth(addMonths(overview.month, -1))}
+            className="rounded-lg p-2 text-slate-500 transition hover:bg-brand-50 hover:text-brand-800"
+            aria-label="Mês anterior"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <input
+            type="month"
+            value={overview.month}
+            onChange={(event) => event.target.value && goMonth(event.target.value)}
+            className="rounded-lg border-0 bg-transparent px-1 py-1 text-xs font-semibold text-slate-700 outline-none"
+            aria-label="Mês da fatura"
+          />
+          <button
+            type="button"
+            onClick={() => goMonth(addMonths(overview.month, 1))}
+            className="rounded-lg p-2 text-slate-500 transition hover:bg-brand-50 hover:text-brand-800"
+            aria-label="Próximo mês"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {error ? (
+        <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+          {error}
+        </div>
+      ) : null}
+
+      {overview.cards.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<CreditCard className="h-10 w-10" />}
+            title="Nenhum cartão configurado"
+            description="Marque abaixo quais formas de pagamento são cartões de crédito para acompanhar as faturas."
+          />
+        </Card>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {overview.cards.map((card) => (
+            <Card key={card.method.id} className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+                    <CreditCard className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-800">
+                      {card.method.name}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {card.count} lançamento{card.count === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                </div>
+                <Badge tone={card.paidAt ? "brand" : "amber"}>
+                  {card.paidAt ? "Paga" : "Em aberto"}
+                </Badge>
+              </div>
+
+              <p className="mt-3 text-xl font-semibold tracking-tight text-slate-900">
+                {formatBRL(card.total)}
+              </p>
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                <span>Confirmado {formatBRL(card.confirmed)}</span>
+                <span>Previsto {formatBRL(card.previsto)}</span>
+              </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                <Button
+                  variant={card.paidAt ? "secondary" : "primary"}
+                  size="sm"
+                  onClick={() => togglePaid(card.method.id, !card.paidAt)}
+                  disabled={busy === card.method.id || (card.count === 0 && !card.paidAt)}
+                  className="flex-1"
+                >
+                  {busy === card.method.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : card.paidAt ? (
+                    <ReceiptText className="h-3.5 w-3.5" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  {card.paidAt ? "Desmarcar paga" : "Marcar como paga"}
+                </Button>
+              </div>
+              {card.paidAt ? (
+                <p className="mt-1.5 text-[10px] text-slate-500">
+                  Paga em {formatBR(card.paidAt.slice(0, 10))}
+                </p>
+              ) : null}
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {overview.transactions.length > 0 ? (
+        <Card className="overflow-hidden">
+          <CardHeader
+            title="Lançamentos dos cartões"
+            subtitle={`Despesas de ${monthLabelLong(overview.month)}`}
+            action={<Badge tone="brand">{overview.transactions.length}</Badge>}
+          />
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y border-slate-100 text-left text-[10px] uppercase tracking-wider text-slate-500">
+                  <th className="px-5 py-3 font-medium">Data</th>
+                  <th className="px-3 py-3 font-medium">Descrição</th>
+                  <th className="px-3 py-3 font-medium">Cartão</th>
+                  <th className="px-3 py-3 font-medium">Categoria</th>
+                  <th className="px-3 py-3 font-medium">Status</th>
+                  <th className="px-5 py-3 text-right font-medium">Valor</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {overview.transactions.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-slate-50/70">
+                    <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">
+                      {formatBR(tx.date)}
+                    </td>
+                    <td className="max-w-[280px] truncate px-3 py-3 font-medium text-slate-800">
+                      {tx.description || tx.category_name || "Despesa"}
+                    </td>
+                    <td className="px-3 py-3 text-xs text-slate-600">{tx.method_name ?? "—"}</td>
+                    <td className="px-3 py-3 text-xs text-slate-500">
+                      {tx.category_name ?? "—"}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Badge tone={tx.status === "confirmado" ? "brand" : "amber"}>
+                        {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
+                      </Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-slate-900">
+                      {formatBRL(tx.amount_cents)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {overview.transactions.map((tx) => (
+              <li key={tx.id} className="flex items-start gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-800">
+                    {tx.description || tx.category_name || "Despesa"}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                    {formatBR(tx.date)} · {tx.method_name ?? "cartão"} ·{" "}
+                    {tx.category_name ?? "Sem categoria"}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {formatBRL(tx.amount_cents)}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader
+          title="Quais formas são cartões?"
+          subtitle="Ative uma vez para acompanhar a fatura e marcar como paga"
+          action={<Settings2 className="h-4 w-4 text-slate-500" />}
+        />
+        <ul className="divide-y divide-slate-100 px-5 pb-4">
+          {methods.map((method) => (
+            <li key={method.id} className="flex items-center gap-3 py-2.5">
+              <CreditCard
+                className={`h-4 w-4 shrink-0 ${
+                  method.is_credit_card ? "text-brand-600" : "text-slate-400"
+                }`}
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
+                {method.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => toggleCard(method)}
+                disabled={busy === method.id}
+                className={`inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                  method.is_credit_card
+                    ? "bg-brand-500 text-brand-950"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+                aria-pressed={Boolean(method.is_credit_card)}
+              >
+                {busy === method.id ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : method.is_credit_card ? (
+                  <Check className="h-3 w-3" />
+                ) : null}
+                {method.is_credit_card ? "Cartão" : "Ativar"}
+              </button>
+            </li>
+          ))}
+          {methods.length === 0 ? (
+            <li className="py-6 text-center text-xs text-slate-500">
+              Nenhuma forma cadastrada. Crie em Contas.
+            </li>
+          ) : null}
+        </ul>
+      </Card>
+
+      {byMethod.size > 0 ? (
+        <p className="px-1 text-[11px] leading-relaxed text-slate-500">
+          A fatura usa o mês do lançamento. Ao marcar como paga, os previstos daquele cartão no
+          mês são confirmados. Se houver parcelas em outros meses, elas continuam previstas.
+        </p>
+      ) : null}
+    </div>
+  );
+}

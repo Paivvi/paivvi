@@ -15,7 +15,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const db = getDb();
   const existing = await db
     .prepare("SELECT * FROM categories WHERE id = ? AND user_id = ?")
-    .get<{ name: string; color: string | null }>(id, user.id);
+    .get<{ name: string; color: string | null }>(id, user.dataUserId);
   if (!existing) return NextResponse.json({ error: "Categoria não encontrada." }, { status: 404 });
 
   const name = body.name !== undefined ? String(body.name).trim().slice(0, 60) : existing.name;
@@ -24,7 +24,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
 
   await db
     .prepare("UPDATE categories SET name = ?, color = ? WHERE id = ? AND user_id = ?")
-    .run(name, color, id, user.id);
+    .run(name, color, id, user.dataUserId);
   return NextResponse.json({ ok: true });
 }
 
@@ -35,7 +35,7 @@ export async function DELETE(_request: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const result = await getDb()
     .prepare("UPDATE categories SET archived = 1 WHERE id = ? AND user_id = ?")
-    .run(id, user.id);
+    .run(id, user.dataUserId);
 
   if (Number(result.changes) === 0) {
     return NextResponse.json({ error: "Categoria não encontrada." }, { status: 404 });

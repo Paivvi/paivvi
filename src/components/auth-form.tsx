@@ -200,9 +200,6 @@ export function AuthForm() {
             priority
             className="h-11 w-auto"
           />
-          <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.18em] text-brand-950/90">
-            controle pessoal
-          </p>
         </div>
 
         <div className="relative max-w-md">

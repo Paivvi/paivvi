@@ -13,9 +13,12 @@ import {
 } from "./dates";
 import type {
   Account,
+  CardOverview,
+  CardSummary,
   Category,
   CompactTransaction,
   DashboardData,
+  DueToday,
   InboxItem,
   MonthTotals,
   PaymentMethod,
@@ -121,6 +124,87 @@ export async function getMonthOptions(userId: string): Promise<string[]> {
   return months;
 }
 
+export async function getDueToday(userId: string): Promise<DueToday> {
+  const row = await getDb()
+    .prepare(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(amount_cents), 0) AS total
+       FROM transactions
+       WHERE user_id = ? AND type = 'despesa' AND status = 'previsto' AND date = ?`
+    )
+    .get<{ count: number; total: number }>(userId, todayISO());
+  return { count: Number(row?.count ?? 0), total: Number(row?.total ?? 0) };
+}
+
+export async function getCardOverview(
+  userId: string,
+  month: string
+): Promise<CardOverview> {
+  const db = getDb();
+  const from = monthStart(month);
+  const to = monthEnd(month);
+
+  const cardRows = await db
+    .prepare(
+      `SELECT m.id, m.user_id, m.name, m.is_credit_card, m.archived, cp.paid_at,
+              COALESCE(SUM(t.amount_cents), 0) AS total,
+              COALESCE(SUM(CASE WHEN t.status = 'confirmado' THEN t.amount_cents ELSE 0 END), 0) AS confirmed,
+              COALESCE(SUM(CASE WHEN t.status = 'previsto' THEN t.amount_cents ELSE 0 END), 0) AS previsto,
+              COUNT(t.id) AS tx_count
+       FROM payment_methods m
+       LEFT JOIN transactions t
+         ON t.method_id = m.id AND t.user_id = m.user_id
+        AND t.type = 'despesa' AND t.date >= ? AND t.date <= ?
+       LEFT JOIN card_payments cp
+         ON cp.method_id = m.id AND cp.user_id = m.user_id AND cp.month = ?
+       WHERE m.user_id = ? AND m.is_credit_card = 1 AND m.archived = 0
+       GROUP BY m.id, m.user_id, m.name, m.is_credit_card, m.archived, cp.paid_at
+       ORDER BY m.name ASC`
+    )
+    .all<PaymentMethod & {
+      paid_at: string | null;
+      total: number;
+      confirmed: number;
+      previsto: number;
+      tx_count: number;
+    }>(from, to, month, userId);
+
+  const transactionRows = await db
+    .prepare(
+      `SELECT t.*, c.name AS category_name, c.color AS category_color,
+              a.name AS account_name, m.name AS method_name
+       FROM transactions t
+       JOIN payment_methods m ON m.id = t.method_id AND m.is_credit_card = 1
+       LEFT JOIN categories c ON c.id = t.category_id
+       LEFT JOIN accounts a ON a.id = t.account_id
+       WHERE t.user_id = ? AND t.type = 'despesa' AND t.date >= ? AND t.date <= ?
+       ORDER BY t.date ASC, m.name ASC, t.created_at ASC`
+    )
+    .all<Row>(userId, from, to);
+
+  const cards: CardSummary[] = cardRows.map((row) => ({
+    method: {
+      id: row.id,
+      user_id: row.user_id,
+      name: row.name,
+      is_credit_card: Number(row.is_credit_card),
+      archived: Number(row.archived),
+    },
+    total: Number(row.total),
+    confirmed: Number(row.confirmed),
+    previsto: Number(row.previsto),
+    count: Number(row.tx_count),
+    paidAt: row.paid_at ?? null,
+  }));
+
+  return {
+    month,
+    cards,
+    transactions: transactionRows.map(mapTransaction),
+    total: cards.reduce((acc, card) => acc + card.total, 0),
+    previsto: cards.reduce((acc, card) => acc + card.previsto, 0),
+  };
+}
+
 export async function getTransactions(userId: string, limit = 4000): Promise<TransactionView[]> {
   const rows = await getDb()
     .prepare(
@@ -193,7 +277,7 @@ export async function getPendingInbox(userId: string): Promise<InboxItem[]> {
 
 export async function getDashboard(
   userId: string,
-  periodKey = "12m",
+  periodKey = "mes",
   customFrom?: string,
   customTo?: string
 ): Promise<DashboardData> {
@@ -202,7 +286,7 @@ export async function getDashboard(
   const nowMonth = monthOf(today);
   const key = ["12m", "mes", "ano", "todos", "custom"].includes(periodKey)
     ? periodKey
-    : "12m";
+    : "mes";
 
   let from: string;
   let to: string;

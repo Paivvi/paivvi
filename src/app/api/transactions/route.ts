@@ -6,7 +6,7 @@ import { insertTransaction, normalizeTxInput } from "@/lib/tx";
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  return NextResponse.json({ transactions: await getTransactions(user.id) });
+  return NextResponse.json({ transactions: await getTransactions(user.dataUserId) });
 }
 
 export async function POST(request: Request) {
@@ -16,9 +16,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Corpo inválido." }, { status: 400 });
 
-  const normalized = await normalizeTxInput(body, user.id);
+  const normalized = await normalizeTxInput(body, user.dataUserId);
   if (!normalized.ok) return NextResponse.json({ error: normalized.error }, { status: 400 });
 
-  const id = await insertTransaction(user.id, normalized.value);
+  const id = await insertTransaction(user.dataUserId, normalized.value);
   return NextResponse.json({ ok: true, id });
 }

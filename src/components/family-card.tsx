@@ -1,0 +1,411 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Check,
+  Copy,
+  Crown,
+  KeyRound,
+  Loader2,
+  LogOut,
+  Mail,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+import { Button, Card, CardHeader } from "@/components/ui";
+import type { FamilyOverview } from "@/lib/types";
+
+export function FamilyCard({
+  family,
+  viewer,
+}: {
+  family: FamilyOverview;
+  viewer: { name: string; email: string };
+}) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [inviteCode, setInviteCode] = useState<{ email: string; token: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  async function invite(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    setBusy("invite");
+    try {
+      const res = await fetch("/api/family", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        token?: string;
+        email?: string;
+      };
+      if (!res.ok || !data.token) {
+        setError(data.error ?? "Não foi possível convidar.");
+        return;
+      }
+      setInviteCode({ email: data.email ?? email, token: data.token });
+      setEmail("");
+      setNotice("Convite criado. Envie o código abaixo para a pessoa.");
+      router.refresh();
+    } catch {
+      setError("Falha de conexão. Tente novamente.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function copyCode(token: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopied(key);
+      window.setTimeout(() => setCopied(null), 2000);
+    } catch {
+      setCopied(null);
+    }
+  }
+
+  async function accept(event: React.FormEvent) {
+    event.preventDefault();
+    setAcceptError(null);
+    setAccepting(true);
+    try {
+      const res = await fetch("/api/family", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: code }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; ownerName?: string };
+      if (!res.ok) {
+        setAcceptError(data.error ?? "Não foi possível aceitar o convite.");
+        return;
+      }
+      setCode("");
+      setNotice(`Convite aceito! Agora você compartilha os dados de ${data.ownerName ?? "sua família"}.`);
+      router.refresh();
+    } catch {
+      setAcceptError("Falha de conexão. Tente novamente.");
+    } finally {
+      setAccepting(false);
+    }
+  }
+
+  async function removeMember(id: string, name: string) {
+    if (!window.confirm(`Remover ${name} da família? A conta dela deixa de ver estes dados.`)) {
+      return;
+    }
+    setBusy(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/family?memberId=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Não foi possível remover.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function cancelInvite(id: string) {
+    setBusy(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/family?inviteId=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Não foi possível cancelar.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function leave() {
+    if (!window.confirm("Sair da família? Você deixará de ver os dados compartilhados.")) return;
+    setBusy("leave");
+    setError(null);
+    try {
+      const res = await fetch("/api/family?leave=1", { method: "DELETE" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "Não foi possível sair.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Família"
+        subtitle={
+          family.isOwner
+            ? "Compartilhe os mesmos lançamentos com quem você confia"
+            : `Dados compartilhados por ${family.owner.name}`
+        }
+        action={<Users className="h-4 w-4 text-slate-500" />}
+      />
+
+      <div className="space-y-4 p-5 pt-4">
+        <ul className="space-y-2">
+          <li className="flex items-center gap-3 rounded-xl bg-brand-50 px-3 py-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-500 text-[11px] font-bold text-brand-950">
+              {family.owner.name.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-slate-800">
+                {family.owner.name}
+              </p>
+              <p className="truncate text-[11px] text-slate-500">{family.owner.email}</p>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-brand-800">
+              <Crown className="h-3 w-3" /> Dono
+            </span>
+          </li>
+
+          {!family.isOwner &&
+          !family.members.some((member) => member.email === viewer.email) ? (
+            <li className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600">
+                {viewer.name.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-slate-800">{viewer.name}</p>
+                <p className="truncate text-[11px] text-slate-500">{viewer.email}</p>
+              </div>
+              <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-slate-500">
+                Você
+              </span>
+            </li>
+          ) : null}
+
+          {family.members.map((member) => (
+            <li key={member.id} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600">
+                {member.name.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-slate-800">{member.name}</p>
+                <p className="truncate text-[11px] text-slate-500">{member.email}</p>
+              </div>
+              {family.isOwner ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remover ${member.name}`}
+                  className="text-rose-500 hover:bg-rose-50"
+                  onClick={() => removeMember(member.id, member.name)}
+                  disabled={busy === member.id}
+                >
+                  {busy === member.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <X className="h-4 w-4" />
+                  )}
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+
+        {family.isOwner ? (
+          <>
+            {family.invites.length > 0 ? (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Convites pendentes
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {family.invites.map((invite) => (
+                    <li
+                      key={invite.id}
+                      className="flex items-center gap-2 rounded-lg border border-dashed border-slate-200 px-3 py-2"
+                    >
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs text-slate-600">{invite.email}</p>
+                        {invite.token ? (
+                          <p className="font-mono text-[10px] font-semibold tracking-wider text-brand-700">
+                            {invite.token}
+                          </p>
+                        ) : (
+                          <p className="text-[10px] text-amber-700">Recrie este convite</p>
+                        )}
+                      </div>
+                      {invite.token ? (
+                        <button
+                          type="button"
+                          onClick={() => copyCode(invite.token as string, invite.id)}
+                          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-brand-700"
+                          aria-label={`Copiar código de ${invite.email}`}
+                        >
+                          {copied === invite.id ? (
+                            <Check className="h-3.5 w-3.5 text-brand-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => cancelInvite(invite.id)}
+                        disabled={busy === invite.id}
+                        className="text-[11px] font-semibold text-rose-600 hover:underline disabled:opacity-50"
+                      >
+                        Cancelar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <form onSubmit={invite} className="flex gap-2">
+              <div className="relative flex-1">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  className="input pl-9"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="E-mail da esposa, familiar..."
+                  autoComplete="email"
+                  required
+                />
+              </div>
+              <Button type="submit" disabled={busy === "invite" || !email.trim()} className="shrink-0">
+                {busy === "invite" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <UserPlus className="h-4 w-4" />
+                )}
+                Convidar
+              </Button>
+            </form>
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              A pessoa deve entrar com este mesmo e-mail e colar o código em{" "}
+              <strong className="text-slate-600">Ajustes → Família → Recebeu um convite?</strong> O
+              código é secreto: só quem receber consegue entrar. Depois, os dados passam a ser
+              compartilhados nos dois sentidos.
+            </p>
+
+            {inviteCode ? (
+              <div className="rounded-xl border border-brand-200 bg-brand-50 p-3">
+                <p className="text-[11px] font-semibold text-brand-800">
+                  Código do convite para {inviteCode.email}
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <code className="min-w-0 flex-1 rounded-lg bg-white px-3 py-2 font-mono text-base font-bold tracking-[0.2em] text-brand-900">
+                    {inviteCode.token}
+                  </code>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-9 w-9 shrink-0"
+                    onClick={() => copyCode(inviteCode.token, "new")}
+                    aria-label="Copiar código do convite"
+                  >
+                    {copied === "new" ? (
+                      <Check className="h-4 w-4 text-brand-600" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                <p className="mt-1.5 text-[10px] text-brand-800">
+                  Envie por WhatsApp, SMS ou e-mail. O código não aparece para mais ninguém.
+                </p>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              Você vê e edita os mesmos lançamentos do dono da família.
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={leave}
+              disabled={busy === "leave"}
+              className="shrink-0"
+            >
+              {busy === "leave" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <LogOut className="h-3.5 w-3.5" />
+              )}
+              Sair da família
+            </Button>
+          </div>
+        )}
+
+        {family.isOwner ? (
+          <div className="border-t border-slate-100 pt-4">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <KeyRound className="h-3.5 w-3.5" /> Recebeu um convite?
+            </p>
+            <form onSubmit={accept} className="mt-2 flex gap-2">
+              <input
+                className="input min-w-0 flex-1 font-mono uppercase tracking-widest"
+                value={code}
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                placeholder="CÓDIGO DO CONVITE"
+                autoComplete="off"
+                maxLength={32}
+                required
+              />
+              <Button type="submit" variant="secondary" disabled={accepting || !code.trim()}>
+                {accepting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Aceitar
+              </Button>
+            </form>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Use o código que o dono da família enviou. A conta precisa ter o mesmo e-mail do
+              convite e ainda não pode ter lançamentos.
+            </p>
+            {acceptError ? (
+              <div className="mt-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+                {acceptError}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+            {error}
+          </div>
+        ) : null}
+        {notice ? (
+          <div className="rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-medium text-brand-800">
+            {notice}
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
+}

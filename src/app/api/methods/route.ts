@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   const id = crypto.randomUUID();
   await getDb()
     .prepare("INSERT INTO payment_methods (id, user_id, name) VALUES (?, ?, ?)")
-    .run(id, user.id, name.slice(0, 60));
+    .run(id, user.dataUserId, name.slice(0, 60));
 
   return NextResponse.json({ ok: true, id });
 }

@@ -14,7 +14,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const db = getDb();
   const item = await db
     .prepare("SELECT * FROM inbox WHERE id = ? AND user_id = ?")
-    .get<InboxItem>(id, user.id);
+    .get<InboxItem>(id, user.dataUserId);
   if (!item) return NextResponse.json({ error: "Item não encontrado." }, { status: 404 });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -23,7 +23,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (action === "discard") {
     await db
       .prepare("UPDATE inbox SET status = 'descartado' WHERE id = ? AND user_id = ?")
-      .run(id, user.id);
+      .run(id, user.dataUserId);
     return NextResponse.json({ ok: true });
   }
 
@@ -46,14 +46,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
       status: body?.status ?? "confirmado",
       source: "atalho",
     },
-    user.id
+    user.dataUserId
   );
 
   if (!normalized.ok) {
     return NextResponse.json({ error: normalized.error }, { status: 400 });
   }
 
-  const txId = await insertTransaction(user.id, normalized.value);
-  await db.prepare("UPDATE inbox SET status = 'aceito' WHERE id = ? AND user_id = ?").run(id, user.id);
+  const txId = await insertTransaction(user.dataUserId, normalized.value);
+  await db.prepare("UPDATE inbox SET status = 'aceito' WHERE id = ? AND user_id = ?").run(id, user.dataUserId);
   return NextResponse.json({ ok: true, id: txId });
 }

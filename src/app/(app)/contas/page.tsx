@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 
 export default async function AccountsPage() {
   const user = await requireUser();
-  const balances = await getBalances(user.id);
-  const { methods } = await getLookups(user.id);
+  const balances = await getBalances(user.dataUserId);
+  const { methods } = await getLookups(user.dataUserId);
 
   return <AccountsClient balances={balances} methods={methods} />;
 }

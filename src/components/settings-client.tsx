@@ -16,6 +16,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { Button, Card, CardHeader, Field, Modal } from "@/components/ui";
+import { FamilyCard } from "@/components/family-card";
+import { NotificationsCard } from "@/components/notifications-card";
+import type { FamilyOverview } from "@/lib/types";
 
 export function SettingsClient({
   name,
@@ -23,12 +26,14 @@ export function SettingsClient({
   captureUrl,
   counts,
   memberSince,
+  family,
 }: {
   name: string;
   email: string;
   captureUrl: string;
   counts: { transactions: number; categories: number; accounts: number };
   memberSince: string;
+  family: FamilyOverview;
 }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
@@ -176,6 +181,10 @@ export function SettingsClient({
         </div>
       </Card>
 
+      <FamilyCard family={family} viewer={{ name, email }} />
+
+      <NotificationsCard />
+
       <Card id="atalho">
         <CardHeader
           title="Atalho do iPhone"
@@ -285,8 +294,8 @@ export function SettingsClient({
           </a>
         </div>
         <div className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-500">
-          No modo local, o banco fica em <code className="font-mono">data/finance.db</code>. Ao publicar
-          na nuvem, troque por Supabase/Neon e ative o backup automático.
+          Os dados ficam no <strong className="text-slate-600">Neon (Postgres)</strong> e o app roda
+          na Vercel. O CSV é um backup portátil: guarde uma cópia de vez em quando.
         </div>
       </Card>
 
@@ -298,13 +307,14 @@ export function SettingsClient({
         />
         <div className="space-y-2 p-5 pt-4 text-[11px] leading-relaxed text-slate-500">
           <p>
-            O app roda localmente com SQLite. Para acessar do iPhone fora de casa, o caminho gratuito
-            é: <strong className="text-slate-700">Vercel</strong> (site) +{" "}
-            <strong className="text-slate-700">Supabase</strong> (Postgres, login e isolamento por
-            usuário). O passo a passo está no <code className="font-mono">README.md</code>.
+            O Paivvi já está estruturado para <strong className="text-slate-700">Vercel</strong> (site)
+            + <strong className="text-slate-700">Neon</strong> (Postgres, login e isolamento por
+            usuário). O passo a passo de deploy e das variáveis está no{" "}
+            <code className="font-mono">README.md</code>.
           </p>
           <p>
-            Alternativa: hospedar numa VM gratuita (Oracle Cloud Always Free) e usar o próprio SQLite.
+            O plano gratuito é suficiente para uso pessoal. Se o computador ficar desligado, o app
+            continua no ar pela Vercel.
           </p>
         </div>
       </Card>

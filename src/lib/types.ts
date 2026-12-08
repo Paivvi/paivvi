@@ -8,7 +8,16 @@ export interface User {
   email: string;
   password_hash: string;
   capture_token: string;
+  household_id: string | null;
   created_at: string;
+}
+
+export interface SessionUser extends User {
+  /** ID real do usuário autenticado (para perfil/senha). */
+  authId: string;
+  /** ID usado para dados financeiros (dono da família/compartilhamento). */
+  dataUserId: string;
+  isOwner: boolean;
 }
 
 export interface Category {
@@ -35,6 +44,7 @@ export interface PaymentMethod {
   id: string;
   user_id: string;
   name: string;
+  is_credit_card: number;
   archived: number;
 }
 
@@ -132,6 +142,35 @@ export interface MonthTotals {
   receitas: number;
   despesas: number;
   saldo: number;
+}
+
+export interface CardSummary {
+  method: PaymentMethod;
+  total: number;
+  confirmed: number;
+  previsto: number;
+  count: number;
+  paidAt: string | null;
+}
+
+export interface CardOverview {
+  month: string;
+  cards: CardSummary[];
+  transactions: TransactionView[];
+  total: number;
+  previsto: number;
+}
+
+export interface DueToday {
+  count: number;
+  total: number;
+}
+
+export interface FamilyOverview {
+  owner: { id: string; name: string; email: string };
+  members: Array<{ id: string; name: string; email: string }>;
+  invites: Array<{ id: string; email: string; token: string | null; created_at: string }>;
+  isOwner: boolean;
 }
 
 export interface DashboardData {

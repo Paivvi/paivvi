@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     .prepare(
       "INSERT INTO accounts (id, user_id, name, kind, initial_balance_cents, is_food_benefit) VALUES (?, ?, ?, ?, ?, ?)"
     )
-    .run(id, user.id, name.slice(0, 60), kind, cents, kind === "benefit" ? 1 : 0);
+    .run(id, user.dataUserId, name.slice(0, 60), kind, cents, kind === "benefit" ? 1 : 0);
 
   return NextResponse.json({ ok: true, id });
 }

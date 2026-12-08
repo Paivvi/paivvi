@@ -7,8 +7,25 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   capture_token TEXT NOT NULL UNIQUE,
+  household_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
+
+-- Bancos antigos precisam da coluna criada via ALTER (CREATE TABLE IF NOT EXISTS não altera).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS household_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_users_household ON users(household_id);
+
+CREATE TABLE IF NOT EXISTS family_invites (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  token TEXT,
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
+);
+ALTER TABLE family_invites ADD COLUMN IF NOT EXISTS token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_family_invites_email ON family_invites(owner_id, email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_family_invites_token ON family_invites(token) WHERE token IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_family_invites_lookup ON family_invites(email);
 
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
@@ -45,11 +62,33 @@ CREATE TABLE IF NOT EXISTS payment_methods (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
+  is_credit_card INTEGER NOT NULL DEFAULT 0,
   external_id TEXT,
   archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
+ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS is_credit_card INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_methods_ext ON payment_methods(user_id, external_id) WHERE external_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  last_notified_on TEXT,
+  created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
+);
+ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS last_notified_on TEXT;
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
+
+CREATE TABLE IF NOT EXISTS card_payments (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  method_id TEXT NOT NULL REFERENCES payment_methods(id) ON DELETE CASCADE,
+  month TEXT NOT NULL,
+  paid_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),
+  PRIMARY KEY (user_id, method_id, month)
+);
 
 CREATE TABLE IF NOT EXISTS categories (
   id TEXT PRIMARY KEY,

@@ -33,6 +33,7 @@ export function TransactionsClient({
   lookupAccounts,
   lookupMethods,
   months,
+  initialMonth,
   initialOpen,
   initialStatus,
   fixedType,
@@ -45,13 +46,14 @@ export function TransactionsClient({
   lookupAccounts: Account[];
   lookupMethods: PaymentMethod[];
   months: string[];
+  initialMonth: string;
   initialOpen: boolean;
   initialStatus: string;
   fixedType?: TxType;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [month, setMonth] = useState("");
+  const [month, setMonth] = useState(initialMonth);
   const [type, setType] = useState<"" | TxType>(fixedType ?? "");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState(initialStatus);
@@ -104,7 +106,7 @@ export function TransactionsClient({
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const activeType = fixedType ?? type;
-    return rows.filter((tx) => {
+    const result = rows.filter((tx) => {
       if (month && tx.date.slice(0, 7) !== month) return false;
       if (activeType && tx.type !== activeType) return false;
       if (category && tx.category_id !== category) return false;
@@ -116,6 +118,18 @@ export function TransactionsClient({
       }
       return true;
     });
+    // Receitas/Despesas: dia crescente facilita achar as contas do mês.
+    if (fixedType) {
+      result.sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          (a.description || a.category_name || "").localeCompare(
+            b.description || b.category_name || "",
+            "pt-BR"
+          )
+      );
+    }
+    return result;
   }, [rows, query, month, type, category, status, fixedType]);
 
   const totals = useMemo(() => {
@@ -129,11 +143,13 @@ export function TransactionsClient({
   }, [filtered]);
 
   const visibleRows = filtered.slice(0, visible);
-  const hasFilters = Boolean(query || month || (!fixedType && type) || category || status);
+  const hasFilters = Boolean(
+    query || (month && month !== initialMonth) || (!fixedType && type) || category || status
+  );
 
   function clearFilters() {
     setQuery("");
-    setMonth("");
+    setMonth(fixedType ? initialMonth : "");
     setType(fixedType ?? "");
     setCategory("");
     setStatus("");

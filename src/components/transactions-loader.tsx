@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { getLookups, getMonthOptions, getTransactionsCompact } from "@/lib/queries";
+import { monthOf, todayISO } from "@/lib/dates";
 import { TransactionsClient } from "@/components/transactions-client";
 import type { TxType } from "@/lib/types";
 
@@ -13,10 +14,10 @@ export async function TransactionsLoader({
   initialStatus?: string;
 }) {
   const user = await requireUser();
-  const active = await getLookups(user.id);
-  const all = await getLookups(user.id, true);
-  const transactions = await getTransactionsCompact(user.id, all);
-  const months = await getMonthOptions(user.id);
+  const active = await getLookups(user.dataUserId);
+  const all = await getLookups(user.dataUserId, true);
+  const transactions = await getTransactionsCompact(user.dataUserId, all);
+  const months = await getMonthOptions(user.dataUserId);
 
   return (
     <TransactionsClient
@@ -28,6 +29,7 @@ export async function TransactionsLoader({
       lookupAccounts={all.accounts}
       lookupMethods={all.methods}
       months={months}
+      initialMonth={fixedType ? monthOf(todayISO()) : ""}
       initialOpen={initialOpen}
       initialStatus={initialStatus}
       fixedType={fixedType}

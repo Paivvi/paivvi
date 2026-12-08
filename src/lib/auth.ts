@@ -7,7 +7,7 @@ import {
   SESSION_MAX_AGE_SECONDS as MAX_AGE_SECONDS,
   SESSION_RENEW_WINDOW_SECONDS,
 } from "./session-config";
-import type { User } from "./types";
+import type { SessionUser, User } from "./types";
 
 export async function createSession(userId: string): Promise<void> {
   const db = getDb();
@@ -37,7 +37,17 @@ export async function destroyCurrentSession(): Promise<void> {
   store.delete(COOKIE);
 }
 
-export async function getCurrentUser(): Promise<User | null> {
+function toSessionUser(row: User): SessionUser {
+  const dataUserId = row.household_id || row.id;
+  return {
+    ...row,
+    authId: row.id,
+    dataUserId,
+    isOwner: dataUserId === row.id,
+  };
+}
+
+export async function getCurrentUser(): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(COOKIE)?.value;
   if (!token) return null;
@@ -64,19 +74,19 @@ export async function getCurrentUser(): Promise<User | null> {
     )
     .get<User>(nextExpiry, token, nowIso, renewBefore, token, nowIso);
 
-  return row ?? null;
+  return row ? toSessionUser(row) : null;
 }
 
-export async function requireUser(): Promise<User> {
+export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   return user;
 }
 
-export async function userByCaptureToken(token: string): Promise<User | null> {
+export async function userByCaptureToken(token: string): Promise<SessionUser | null> {
   if (!token) return null;
   const row = await getDb()
     .prepare("SELECT * FROM users WHERE capture_token = ?")
     .get<User>(token);
-  return row ?? null;
+  return row ? toSessionUser(row) : null;
 }

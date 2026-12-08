@@ -33,7 +33,7 @@ export default async function DashboardPage({
 }) {
   const user = await requireUser();
   const params = await searchParams;
-  const data = await getDashboard(user.id, params.p ?? "12m");
+  const data = await getDashboard(user.dataUserId, params.p ?? "mes");
   const firstName = user.name.split(/\s+/)[0] || user.name;
 
   const kpis = [

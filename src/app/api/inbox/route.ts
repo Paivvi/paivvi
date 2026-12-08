@@ -3,9 +3,9 @@ import { getCurrentUser, userByCaptureToken } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getPendingInbox } from "@/lib/queries";
 import { parseCapture } from "@/lib/parse-capture";
-import type { User } from "@/lib/types";
+import type { SessionUser } from "@/lib/types";
 
-async function resolveUser(request: Request): Promise<User | null> {
+async function resolveUser(request: Request): Promise<SessionUser | null> {
   const session = await getCurrentUser();
   if (session) return session;
 
@@ -20,7 +20,7 @@ async function resolveUser(request: Request): Promise<User | null> {
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  return NextResponse.json({ items: await getPendingInbox(user.id) });
+  return NextResponse.json({ items: await getPendingInbox(user.dataUserId) });
 }
 
 export async function POST(request: Request) {
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     .prepare(
       "INSERT INTO inbox (id, user_id, raw_text, parsed_amount_cents, parsed_type, parsed_date) VALUES (?, ?, ?, ?, ?, ?)"
     )
-    .run(id, user.id, parsed.raw_text, parsed.amount_cents, parsed.type, parsed.date);
+    .run(id, user.dataUserId, parsed.raw_text, parsed.amount_cents, parsed.type, parsed.date);
 
   return NextResponse.json({ ok: true, id, parsed });
 }

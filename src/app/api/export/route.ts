@@ -12,7 +12,7 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return new Response("Não autenticado.", { status: 401 });
 
-  const rows = await getTransactions(user.id, 100000);
+  const rows = await getTransactions(user.dataUserId, 100000);
   const header = [
     "Data",
     "Tipo",

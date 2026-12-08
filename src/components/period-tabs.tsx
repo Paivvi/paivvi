@@ -4,8 +4,8 @@ import Link from "next/link";
 import { cn } from "@/lib/cn";
 
 const OPTIONS = [
-  { key: "12m", label: "12 meses" },
   { key: "mes", label: "Este mês" },
+  { key: "12m", label: "12 meses" },
   { key: "ano", label: "Este ano" },
   { key: "todos", label: "Tudo" },
 ];

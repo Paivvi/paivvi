@@ -15,7 +15,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const db = getDb();
   const existing = await db
     .prepare("SELECT * FROM transactions WHERE id = ? AND user_id = ?")
-    .get<Transaction>(id, user.id);
+    .get<Transaction>(id, user.dataUserId);
   if (!existing) return NextResponse.json({ error: "Lançamento não encontrado." }, { status: 404 });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -49,7 +49,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (value === undefined) return null;
     const found = await db
       .prepare(`SELECT id FROM ${table} WHERE id = ? AND user_id = ?`)
-      .get(String(value), user.id);
+      .get(String(value), user.dataUserId);
     return found ? String(value) : null;
   };
 
@@ -81,7 +81,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
       status,
       body.notes !== undefined ? (body.notes ? String(body.notes).slice(0, 1000) : null) : existing.notes,
       id,
-      user.id
+      user.dataUserId
     );
 
   return NextResponse.json({ ok: true });
@@ -94,7 +94,7 @@ export async function DELETE(_request: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const result = await getDb()
     .prepare("DELETE FROM transactions WHERE id = ? AND user_id = ?")
-    .run(id, user.id);
+    .run(id, user.dataUserId);
 
   if (Number(result.changes) === 0) {
     return NextResponse.json({ error: "Lançamento não encontrado." }, { status: 404 });

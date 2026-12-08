@@ -16,12 +16,12 @@ export async function POST(request: Request) {
   const db = getDb();
   const count = await db
     .prepare("SELECT COUNT(*) AS total FROM categories WHERE user_id = ?")
-    .get<{ total: number }>(user.id);
+    .get<{ total: number }>(user.dataUserId);
   const color = String(body?.color ?? PALETTE[Number(count?.total ?? 0) % PALETTE.length]);
 
   const id = crypto.randomUUID();
   await db
     .prepare("INSERT INTO categories (id, user_id, name, type, color) VALUES (?, ?, ?, ?, ?)")
-    .run(id, user.id, name.slice(0, 60), type, color);
+    .run(id, user.dataUserId, name.slice(0, 60), type, color);
   return NextResponse.json({ ok: true, id });
 }

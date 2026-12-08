@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
+  CreditCard,
   LayoutDashboard,
   LogOut,
   Plus,
@@ -15,11 +16,14 @@ import {
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { DueTodayBanner } from "@/components/due-today-banner";
+import type { DueToday } from "@/lib/types";
 
 const NAV = [
   { href: "/", label: "Início", icon: LayoutDashboard },
   { href: "/receitas", label: "Receitas", icon: TrendingUp },
   { href: "/despesas", label: "Despesas", icon: TrendingDown },
+  { href: "/cartoes", label: "Cartões", icon: CreditCard },
   { href: "/captura", label: "Captura", icon: Plus },
   { href: "/categorias", label: "Categorias", icon: Tags },
   { href: "/contas", label: "Contas", icon: Wallet },
@@ -36,6 +40,7 @@ const MOBILE_NAV: Array<{
   { href: "/receitas", label: "Receitas", icon: TrendingUp },
   { href: "/captura", label: "Novo", icon: Plus, primary: true },
   { href: "/despesas", label: "Despesas", icon: TrendingDown },
+  { href: "/cartoes", label: "Cartões", icon: CreditCard },
   { href: "/contas", label: "Contas", icon: Wallet },
 ];
 
@@ -56,10 +61,12 @@ function isActive(pathname: string, href: string): boolean {
 export function Shell({
   user,
   pendingInbox,
+  dueToday,
   children,
 }: {
   user: { name: string; email: string };
   pendingInbox: number;
+  dueToday: DueToday;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -87,9 +94,6 @@ export function Shell({
             priority
             className="h-9 w-auto self-start"
           />
-          <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-brand-950/90">
-            controle pessoal
-          </p>
         </div>
 
         <nav className="mt-2 flex-1 space-y-1 px-3">
@@ -168,12 +172,13 @@ export function Shell({
         </header>
 
         <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
+          <DueTodayBanner dueToday={dueToday} />
           {children}
         </main>
       </div>
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 items-end px-2 pb-1 pt-2">
+        <div className="mx-auto grid max-w-md grid-cols-6 items-end px-2 pb-1 pt-2">
           {MOBILE_NAV.map((item) => {
             const Icon = item.icon;
             const active = isActive(pathname, item.href);

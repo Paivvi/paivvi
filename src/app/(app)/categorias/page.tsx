@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 
 export default async function CategoriesPage() {
   const user = await requireUser();
-  const { categories } = await getLookups(user.id);
+  const { categories } = await getLookups(user.dataUserId);
   return <CategoriesClient categories={categories} />;
 }

@@ -15,6 +15,9 @@ Postgres (Neon)** e foi estruturado para publicar na **Vercel** de graça.
 - **Captura rápida**: valor, categoria em chips, conta/forma, “colar notificação” que
   interpreta o texto do banco
 - **Categorias** e **contas** editáveis, com cores e tipos
+- **Família**: convite por e-mail para compartilhar os mesmos lançamentos, com acesso e edição
+- **Cartões**: formas marcadas como cartão, fatura por mês/ano e botão “marcar fatura como paga”
+- **Avisos**: banner no app e notificação push diária quando há conta prevista para o dia
 - **PWA**: instala no iPhone (Safari → Adicionar à Tela de Início) e no Windows
 - **Importação da planilha** (1.397 lançamentos de 2025–2027 + 17 recorrências)
 - **Exportação CSV** para backup
@@ -71,6 +74,43 @@ MAIL_FROM=Paivvi <onboarding@resend.dev>
 
 O código vale por 15 minutos, é de uso único e fica salvo apenas como hash.
 
+### Família (compartilhar os mesmos dados)
+
+Em **Ajustes → Família**, o dono informa o e-mail da pessoa. O app gera um
+**código secreto de convite**. A pessoa:
+
+1. cria/entra na conta **com o mesmo e-mail** do convite;
+2. abre **Ajustes → Família → Recebeu um convite?** e cola o código.
+
+A partir daí os dois veem e editam os mesmos lançamentos, contas, categorias e cartões.
+O código é necessário porque o cadastro ainda não confirma posse do e-mail; sem ele,
+alguém poderia criar uma conta com o e-mail convidado e entrar na família. O código
+deve ser enviado por WhatsApp, SMS ou e-mail.
+
+Para entrar, a conta da pessoa **não pode ter lançamentos próprios** (os dados dela
+seriam escondidos). Use uma conta nova; se ela já usava o app, exporte/limpe antes ou
+fale com o dono. O dono pode remover a pessoa ou ela pode sair da família em Ajustes.
+
+### Avisos de contas (push)
+
+O app mostra um banner no topo quando existe despesa **prevista** para o dia. Se a
+pessoa ativar os avisos em **Ajustes → Avisos de contas**, o servidor também envia
+**no máximo uma notificação por dia**, com a quantidade e o total — nunca uma por
+lançamento.
+
+- O Cron da Vercel roda uma vez por dia (`vercel.json`, 12:00 UTC / 09:00 BRT).
+- A rota `/api/cron/due-today` exige `Authorization: Bearer $CRON_SECRET`.
+- No iPhone, a notificação só funciona com o app **instalado na Tela de Início**
+  (iOS 16.4+). No Windows, instale pelo Edge/Chrome.
+- As chaves VAPID ficam no `.env.local` e nas variáveis da Vercel. Nunca comite
+  `VAPID_PRIVATE_KEY` nem `CRON_SECRET`.
+
+Para gerar novas chaves (troque as da Vercel depois):
+
+```powershell
+node -e "const w=require('web-push');const k=w.generateVAPIDKeys();console.log(k.publicKey);console.log(k.privateKey)"
+```
+
 ### Scripts
 
 | Comando | O que faz |
@@ -121,9 +161,15 @@ O app já está estruturado para **Neon (Postgres) + Vercel**:
    - `DATABASE_URL_UNPOOLED` (direta)
    - `RESEND_API_KEY`
    - `MAIL_FROM`
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (push)
+   - `VAPID_PRIVATE_KEY` (push)
+   - `VAPID_SUBJECT` (ex.: `mailto:seu-email@exemplo.com`)
+   - `CRON_SECRET` (segredo do Cron da Vercel)
 4. Deploy. O Next.js é detectado automaticamente; não precisa de build command extra.
 5. Depois do primeiro deploy, ajuste `MAIL_FROM` e o domínio no Resend se quiser
    enviar recuperação de senha para outras pessoas.
+6. O arquivo `vercel.json` agenda o aviso diário às **12:00 UTC** (09:00 em Brasília).
+   A Vercel envia `Authorization: Bearer $CRON_SECRET` automaticamente para o Cron.
 
 > **Vercel Hobby + GitHub:** a Vercel **não aceita repositório privado de uma
 > organização** no plano grátis (Hobby). Se o repositório estiver em uma organização
@@ -161,10 +207,10 @@ Ajustes → “Criar captura de teste”.
 
 ### Limitações honestas
 
-- **Notificação automática no iPhone:** impossível, nem pagando. Alternativas:
-  atalho/compartilhamento, SMS via automação “Mensagem”, e-mail do banco, ou
-  Open Finance (Pluggy/Belvo, pago em produção).
-- **Android** permite ler notificações, mas exigiria app nativo (não PWA).
+- **Ler notificações de outros apps:** o iOS não permite; o Android exigiria app nativo.
+  O Paivvi não faz isso. Ele envia o próprio aviso diário via Web Push (app instalado).
+- **Aviso com o app fechado no iPhone:** exige iOS 16.4+ e o app instalado na Tela de Início.
+  Sem isso, o banner dentro do app continua funcionando.
 - **Sincronização bancária real** não é gratuita no Brasil.
 
 ## Estrutura
