@@ -387,12 +387,13 @@ export function SettingsClient({
 
       <NotificationsCard />
 
-      <Card>
-        <CardHeader
-          title="Barra inferior do celular"
-          subtitle="Escolha as seções e a ordem dos atalhos"
-          action={<Smartphone className="h-4 w-4 text-slate-500" />}
-        />
+      {device !== "desktop" ? (
+        <Card>
+          <CardHeader
+            title="Barra inferior do celular"
+            subtitle="Escolha as seções e a ordem dos atalhos"
+            action={<Smartphone className="h-4 w-4 text-slate-500" />}
+          />
         <div className="space-y-3 p-5 pt-4">
           <div className="space-y-2">
             {selectedMobile.map((item, index) => {
@@ -481,9 +482,11 @@ export function SettingsClient({
             </span>
           </div>
         </div>
-      </Card>
+        </Card>
+      ) : null}
 
-      <Card id="atalho">
+      {device !== "desktop" ? (
+        <Card id="atalho">
         <CardHeader
           title="Importação de notificações"
           subtitle="Envie o texto de uma notificação ou comprovante em 1 toque"
@@ -594,6 +597,7 @@ export function SettingsClient({
           </div>
         </div>
       </Card>
+      ) : null}
 
       <Card>
         <CardHeader
