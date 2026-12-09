@@ -17,11 +17,25 @@ export async function POST(request: Request) {
   const count = await db
     .prepare("SELECT COUNT(*) AS total FROM categories WHERE user_id = ?")
     .get<{ total: number }>(user.dataUserId);
+  const maxRow = await db
+    .prepare(
+      "SELECT COALESCE(MAX(sort_order), -1) AS max FROM categories WHERE user_id = ? AND type = ?"
+    )
+    .get<{ max: number }>(user.dataUserId, type);
   const color = String(body?.color ?? PALETTE[Number(count?.total ?? 0) % PALETTE.length]);
 
   const id = crypto.randomUUID();
   await db
-    .prepare("INSERT INTO categories (id, user_id, name, type, color) VALUES (?, ?, ?, ?, ?)")
-    .run(id, user.dataUserId, name.slice(0, 60), type, color);
+    .prepare(
+      "INSERT INTO categories (id, user_id, name, type, color, sort_order) VALUES (?, ?, ?, ?, ?, ?)"
+    )
+    .run(
+      id,
+      user.dataUserId,
+      name.slice(0, 60),
+      type,
+      color,
+      Number(maxRow?.max ?? -1) + 1
+    );
   return NextResponse.json({ ok: true, id });
 }

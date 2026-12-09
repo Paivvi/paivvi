@@ -17,7 +17,12 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const db = getDb();
   const existing = await db
     .prepare("SELECT * FROM accounts WHERE id = ? AND user_id = ?")
-    .get<{ name: string; kind: string; initial_balance_cents: number }>(id, user.dataUserId);
+    .get<{
+      name: string;
+      kind: string;
+      initial_balance_cents: number;
+      include_in_total: number;
+    }>(id, user.dataUserId);
   if (!existing) return NextResponse.json({ error: "Conta não encontrada." }, { status: 404 });
 
   const name = body.name !== undefined ? String(body.name).trim().slice(0, 60) : existing.name;
@@ -31,11 +36,28 @@ export async function PATCH(request: Request, ctx: Ctx) {
     cents = parseMoneyToCents(String(body.initial_balance)) ?? 0;
   }
 
+  const includeInTotal =
+    body.include_in_total !== undefined
+      ? body.include_in_total
+        ? 1
+        : 0
+      : kind === "benefit"
+        ? 0
+        : existing.include_in_total;
+
   await db
     .prepare(
-      "UPDATE accounts SET name = ?, kind = ?, initial_balance_cents = ?, is_food_benefit = ? WHERE id = ? AND user_id = ?"
+      "UPDATE accounts SET name = ?, kind = ?, initial_balance_cents = ?, is_food_benefit = ?, include_in_total = ? WHERE id = ? AND user_id = ?"
     )
-    .run(name, kind, cents, kind === "benefit" ? 1 : 0, id, user.dataUserId);
+    .run(
+      name,
+      kind,
+      cents,
+      kind === "benefit" ? 1 : 0,
+      includeInTotal,
+      id,
+      user.dataUserId
+    );
 
   return NextResponse.json({ ok: true });
 }

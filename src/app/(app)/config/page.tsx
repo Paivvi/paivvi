@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getFamilyOverview } from "@/lib/family";
 import { formatBR } from "@/lib/dates";
+import { parseMobileNav } from "@/lib/nav";
 import { SettingsClient } from "@/components/settings-client";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,8 @@ export default async function SettingsPage() {
     <SettingsClient
       name={user.name}
       email={user.email}
+      avatarUrl={user.avatar_url}
+      mobileNav={parseMobileNav(user.mobile_nav)}
       captureUrl={captureUrl}
       counts={counts}
       memberSince={formatBR(user.created_at.slice(0, 10))}

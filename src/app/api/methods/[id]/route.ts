@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { cardInvoiceFor } from "@/lib/cards";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -14,8 +15,15 @@ export async function PATCH(request: Request, ctx: Ctx) {
 
   const db = getDb();
   const existing = await db
-    .prepare("SELECT name, is_credit_card FROM payment_methods WHERE id = ? AND user_id = ?")
-    .get<{ name: string; is_credit_card: number }>(id, user.dataUserId);
+    .prepare(
+      "SELECT name, is_credit_card, closing_day, due_day FROM payment_methods WHERE id = ? AND user_id = ?"
+    )
+    .get<{
+      name: string;
+      is_credit_card: number;
+      closing_day: number | null;
+      due_day: number | null;
+    }>(id, user.dataUserId);
   if (!existing) {
     return NextResponse.json({ error: "Forma não encontrada." }, { status: 404 });
   }
@@ -23,22 +31,50 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const name =
     body.name !== undefined ? String(body.name).trim().slice(0, 60) : existing.name;
   if (!name) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
-  const isCreditCard =
-    body.is_credit_card !== undefined
-      ? body.is_credit_card
-        ? 1
-        : 0
-      : existing.is_credit_card;
+  const isCreditCard = body.is_credit_card !== undefined
+    ? body.is_credit_card
+      ? 1
+      : 0
+    : existing.is_credit_card;
+  const closingDay =
+    body.closing_day !== undefined
+      ? body.closing_day === null || body.closing_day === ""
+        ? null
+        : Math.min(31, Math.max(1, Math.round(Number(body.closing_day))))
+      : existing.closing_day;
+  const dueDay =
+    body.due_day !== undefined
+      ? body.due_day === null || body.due_day === ""
+        ? null
+        : Math.min(31, Math.max(1, Math.round(Number(body.due_day))))
+      : existing.due_day;
 
   const result = await db
     .prepare(
-      "UPDATE payment_methods SET name = ?, is_credit_card = ? WHERE id = ? AND user_id = ?"
+      "UPDATE payment_methods SET name = ?, is_credit_card = ?, closing_day = ?, due_day = ? WHERE id = ? AND user_id = ?"
     )
-    .run(name, isCreditCard, id, user.dataUserId);
+    .run(name, isCreditCard, closingDay, dueDay, id, user.dataUserId);
 
   if (Number(result.changes) === 0) {
     return NextResponse.json({ error: "Forma não encontrada." }, { status: 404 });
   }
+
+  // Mantém as faturas antigas coerentes quando o fechamento/vencimento muda.
+  if (isCreditCard) {
+    const rows = await db
+      .prepare(
+        "SELECT id, date FROM transactions WHERE user_id = ? AND method_id = ? AND type = 'despesa'"
+      )
+      .all<{ id: string; date: string }>(user.dataUserId, id);
+    const update = db.prepare(
+      "UPDATE transactions SET invoice_month = ?, due_date = ? WHERE id = ? AND user_id = ?"
+    );
+    for (const row of rows) {
+      const invoice = cardInvoiceFor(row.date, { closing_day: closingDay, due_day: dueDay });
+      await update.run(invoice.invoiceMonth, invoice.dueDate, row.id, user.dataUserId);
+    }
+  }
+
   return NextResponse.json({ ok: true });
 }
 

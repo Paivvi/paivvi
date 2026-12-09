@@ -3,47 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import {
-  CreditCard,
-  LayoutDashboard,
-  LogOut,
-  Plus,
-  Settings,
-  Tags,
-  TrendingDown,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { DueTodayBanner } from "@/components/due-today-banner";
 import { InboxBadge } from "@/components/inbox-badge";
+import { NAV_ITEMS, parseMobileNav } from "@/lib/nav";
 import type { DueToday } from "@/lib/types";
 
-const NAV = [
-  { href: "/", label: "Início", icon: LayoutDashboard },
-  { href: "/receitas", label: "Receitas", icon: TrendingUp },
-  { href: "/despesas", label: "Despesas", icon: TrendingDown },
-  { href: "/cartoes", label: "Cartões", icon: CreditCard },
-  { href: "/captura", label: "Captura", icon: Plus },
-  { href: "/categorias", label: "Categorias", icon: Tags },
-  { href: "/contas", label: "Contas", icon: Wallet },
-  { href: "/config", label: "Ajustes", icon: Settings },
-];
-
-const MOBILE_NAV: Array<{
-  href: string;
-  label: string;
-  icon: typeof LayoutDashboard;
-  primary?: boolean;
-}> = [
-  { href: "/", label: "Início", icon: LayoutDashboard },
-  { href: "/receitas", label: "Receitas", icon: TrendingUp },
-  { href: "/captura", label: "Novo", icon: Plus, primary: true },
-  { href: "/despesas", label: "Despesas", icon: TrendingDown },
-  { href: "/cartoes", label: "Cartões", icon: CreditCard },
-  { href: "/contas", label: "Contas", icon: Wallet },
-];
+const MIN_WIDTH = 210;
+const MAX_WIDTH = 420;
+const DEFAULT_WIDTH = 260;
+const COLLAPSED_WIDTH = 72;
 
 function initials(name: string): string {
   return name
@@ -59,19 +30,100 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function UserAvatar({
+  name,
+  src,
+  className,
+}: {
+  name: string;
+  src?: string | null;
+  className?: string;
+}) {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={cn("h-9 w-9 rounded-full object-cover", className)}
+      />
+    );
+  }
+  return (
+    <span
+      className={cn(
+        "flex h-9 w-9 items-center justify-center rounded-full bg-brand-950 text-xs font-bold text-white",
+        className
+      )}
+    >
+      {initials(name) || "P"}
+    </span>
+  );
+}
+
 export function Shell({
   user,
   pendingInbox,
   dueToday,
+  mobileNav,
   children,
 }: {
-  user: { name: string; email: string };
+  user: { name: string; email: string; avatarUrl?: string | null };
   pendingInbox: number;
   dueToday: DueToday;
+  mobileNav?: string[] | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const [collapsed, setCollapsed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  const mobileItems = parseMobileNav(
+    mobileNav ? JSON.stringify(mobileNav) : null
+  )
+    .map((href) => NAV_ITEMS.find((item) => item.href === href))
+    .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item));
+
+  useEffect(() => {
+    const savedWidth = Number(window.localStorage.getItem("paivvi.sidebar.width"));
+    if (Number.isFinite(savedWidth) && savedWidth >= MIN_WIDTH && savedWidth <= MAX_WIDTH) {
+      setWidth(savedWidth);
+    }
+    setCollapsed(window.localStorage.getItem("paivvi.sidebar.collapsed") === "1");
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    window.localStorage.setItem("paivvi.sidebar.width", String(width));
+  }, [width, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    window.localStorage.setItem("paivvi.sidebar.collapsed", collapsed ? "1" : "0");
+  }, [collapsed, hydrated]);
+
+  useEffect(() => {
+    if (!dragging) return;
+    document.body.classList.add("select-none", "cursor-col-resize");
+    const onMove = (event: PointerEvent) => {
+      setWidth(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, event.clientX)));
+    };
+    const onUp = () => {
+      setDragging(false);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      document.body.classList.remove("select-none", "cursor-col-resize");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [dragging]);
 
   async function logout() {
     setLoggingOut(true);
@@ -83,105 +135,231 @@ export function Shell({
     }
   }
 
-  return (
-    <div className="min-h-dvh">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-brand-600/40 bg-brand-500 md:flex">
-        <div className="flex flex-col gap-2 px-5 py-6">
-          <Image
-            src="/brand/paivvi-logo-white.png"
-            alt="Paivvi"
-            width={1324}
-            height={561}
-            priority
-            className="h-9 w-auto self-start"
-          />
-        </div>
+  const sidebarWidth = collapsed ? COLLAPSED_WIDTH : width;
 
-        <nav className="mt-2 flex-1 space-y-1 px-3">
-          {NAV.map((item) => {
+  return (
+    <div
+      className="min-h-dvh md:pl-[var(--sidebar-width)]"
+      style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+    >
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-brand-600/40 bg-brand-500 md:flex",
+          !dragging && "transition-[width] duration-200"
+        )}
+        style={{ width: sidebarWidth }}
+      >
+        {collapsed ? (
+          <Link
+            href="/"
+            className="flex justify-center px-3 py-5"
+            aria-label="Paivvi — Início"
+            title="Paivvi — Início"
+          >
+            <Image
+              src="/brand/paivvi-isotipo-white.png"
+              alt="Paivvi"
+              width={512}
+              height={512}
+              priority
+              className="h-9 w-9 object-contain"
+            />
+          </Link>
+        ) : (
+          <div className="px-5 py-6">
+            <Link href="/" aria-label="Paivvi — Início" title="Paivvi — Início">
+              <Image
+                src="/brand/paivvi-logo-white.png"
+                alt="Paivvi"
+                width={1324}
+                height={561}
+                priority
+                className="h-auto w-full max-w-[210px] object-contain object-left"
+              />
+            </Link>
+          </div>
+        )}
+
+        <nav className={cn("mt-2 flex-1 space-y-1", collapsed ? "px-2" : "px-3")}>
+          {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(pathname, item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                title={collapsed ? item.label : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                  "group relative flex items-center rounded-xl text-sm font-medium transition",
+                  collapsed ? "justify-center px-0 py-3" : "gap-3 px-3 py-2.5",
                   active
                     ? "bg-white text-brand-800 shadow-sm"
                     : "text-brand-950 hover:bg-white/20 hover:text-brand-950"
                 )}
               >
-                <Icon className="h-[18px] w-[18px]" />
-                <span className="flex-1">{item.label}</span>
-                {item.href === "/captura" ? (
-                  <InboxBadge initialCount={pendingInbox} />
-                ) : null}
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                {collapsed ? (
+                  <>
+                    {item.href === "/captura" ? (
+                      <InboxBadge
+                        initialCount={pendingInbox}
+                        variant="dot"
+                        className="right-2 top-2 ring-brand-500"
+                      />
+                    ) : null}
+                    <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-brand-950 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg group-hover:block">
+                      {item.label}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex-1">{item.label}</span>
+                    {item.href === "/captura" ? (
+                      <InboxBadge initialCount={pendingInbox} />
+                    ) : null}
+                  </>
+                )}
               </Link>
             );
           })}
         </nav>
 
-        <div className="border-t border-brand-600/40 p-3">
-          <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-950 text-xs font-bold text-white">
-              {initials(user.name) || "P"}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-brand-950">{user.name}</p>
-              <p className="truncate text-[11px] text-brand-950/90">{user.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={logout}
-              disabled={loggingOut}
-              className="rounded-lg p-2 text-brand-950/70 transition hover:bg-white/20 hover:text-brand-950 disabled:opacity-50"
-              aria-label="Sair"
-              title="Sair"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
+        <div className={cn("pb-1", collapsed ? "px-2" : "px-3")}>
+          <button
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            className={cn(
+              "flex w-full items-center rounded-xl text-xs font-semibold text-brand-950/80 transition hover:bg-white/20 hover:text-brand-950",
+              collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2"
+            )}
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            title={collapsed ? "Expandir menu" : "Recolher menu"}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <>
+                <PanelLeftClose className="h-4 w-4" />
+                <span>Recolher menu</span>
+              </>
+            )}
+          </button>
         </div>
+
+        <div className={cn("border-t border-brand-600/40", collapsed ? "p-2" : "p-3")}>
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-2">
+              <Link
+                href="/config"
+                aria-label="Ajustes e perfil"
+                title={`${user.name} — Ajustes`}
+                className="rounded-full ring-2 ring-transparent transition hover:ring-white/60"
+              >
+                <UserAvatar name={user.name} src={user.avatarUrl} className="h-9 w-9" />
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                disabled={loggingOut}
+                className="rounded-lg p-2 text-brand-950/70 transition hover:bg-white/20 hover:text-brand-950 disabled:opacity-50"
+                aria-label="Sair"
+                title="Sair"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+              <Link
+                href="/config"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg"
+                aria-label="Ajustes e perfil"
+                title="Ajustes e perfil"
+              >
+                <UserAvatar name={user.name} src={user.avatarUrl} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-brand-950">{user.name}</p>
+                  <p className="truncate text-[11px] text-brand-950/90">{user.email}</p>
+                </div>
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                disabled={loggingOut}
+                className="rounded-lg p-2 text-brand-950/70 transition hover:bg-white/20 hover:text-brand-950 disabled:opacity-50"
+                aria-label="Sair"
+                title="Sair"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {!collapsed ? (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Redimensionar menu"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDoubleClick={() => setWidth(DEFAULT_WIDTH)}
+            className="absolute -right-1 top-0 h-full w-2 cursor-col-resize touch-none bg-transparent transition hover:bg-white/30"
+          />
+        ) : null}
       </aside>
 
-      <div className="md:pl-64">
-        <header className="safe-top sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-brand-600/40 bg-brand-500 px-4 py-3 md:hidden">
-          <div className="flex items-center gap-2.5">
-            <Image
-              src="/brand/paivvi-logo-white.png"
-              alt="Paivvi"
-              width={1324}
-              height={561}
-              priority
-              className="h-7 w-auto"
-            />
-          </div>
+      <header className="safe-top sticky top-0 z-20 flex items-center justify-between gap-3 rounded-t-2xl border-b border-brand-600/40 bg-brand-500 px-4 py-2 md:hidden">
+        <Link href="/" aria-label="Paivvi — Início">
+          <Image
+            src="/brand/paivvi-logo-white.png"
+            alt="Paivvi"
+            width={1324}
+            height={561}
+            priority
+            className="h-12 w-auto"
+          />
+        </Link>
+        <div className="flex items-center gap-4">
           <Link
             href="/config"
-            className="flex items-center gap-2"
+            className="rounded-full p-1.5 text-brand-950/75 transition hover:bg-white/20 hover:text-brand-950"
             aria-label="Ajustes"
             title="Ajustes"
           >
-            <Settings className="h-4 w-4 text-brand-950/70" />
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-950 text-[11px] font-bold text-white">
-              {initials(user.name) || "P"}
-            </span>
+            <Settings className="h-5 w-5" />
           </Link>
-        </header>
+          <Link
+            href="/config"
+            aria-label="Perfil e ajustes"
+            title="Perfil e ajustes"
+            className="rounded-full ring-2 ring-transparent transition hover:ring-white/60"
+          >
+            <UserAvatar
+              name={user.name}
+              src={user.avatarUrl}
+              className="h-9 w-9 text-[11px]"
+            />
+          </Link>
+        </div>
+      </header>
 
-        <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
-          <DueTodayBanner dueToday={dueToday} />
-          {children}
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
+        <DueTodayBanner dueToday={dueToday} />
+        {children}
+      </main>
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-6 items-end px-2 pb-1 pt-2">
-          {MOBILE_NAV.map((item) => {
+        <div
+          className="mx-auto grid max-w-md items-end gap-0.5 px-2 pb-1 pt-2"
+          style={{ gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` }}
+        >
+          {mobileItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(pathname, item.href);
-            if (item.primary) {
+            if (item.href === "/captura") {
               return (
                 <Link
                   key={item.href}
@@ -189,11 +367,23 @@ export function Shell({
                   className="flex flex-col items-center gap-1"
                   aria-label={item.label}
                 >
-                  <span className="relative -mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-brand-950 shadow-lg shadow-brand-500/30 ring-4 ring-brand-50">
+                  <span
+                    className={cn(
+                      "relative -mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-brand-950 shadow-lg shadow-brand-500/30 ring-4 ring-brand-50 transition",
+                      active && "shadow-[0_0_28px_rgba(86,196,200,0.75)]"
+                    )}
+                  >
                     <Icon className="h-6 w-6" />
                     <InboxBadge initialCount={pendingInbox} variant="dot" />
                   </span>
-                  <span className="text-[10px] font-medium text-brand-800">{item.label}</span>
+                  <span
+                    className={cn(
+                      "text-[10px] font-medium",
+                      active ? "text-brand-800" : "text-slate-500"
+                    )}
+                  >
+                    {item.label}
+                  </span>
                 </Link>
               );
             }
@@ -203,10 +393,21 @@ export function Shell({
                 href={item.href}
                 className={cn(
                   "relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-medium transition",
-                  active ? "text-brand-700" : "text-slate-500"
+                  active
+                    ? "bg-brand-50/80 text-brand-800"
+                    : "text-slate-500 hover:bg-brand-50/60"
                 )}
               >
-                <Icon className="h-5 w-5" />
+                {active ? (
+                  <span className="absolute -top-1 h-1 w-6 rounded-full bg-brand-500 shadow-[0_0_12px_2px_rgba(86,196,200,0.9)]" />
+                ) : null}
+                <Icon
+                  className={cn(
+                    "h-5 w-5",
+                    active &&
+                      "drop-shadow-[0_0_6px_rgba(86,196,200,0.95)]"
+                  )}
+                />
                 <span>{item.label}</span>
               </Link>
             );

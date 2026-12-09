@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { Button, Card, CardHeader, Field, Modal } from "@/components/ui";
 import { PALETTE } from "@/lib/defaults";
 import type { Category, TxType } from "@/lib/types";
@@ -85,6 +85,24 @@ function CategorySection({
     }
   }
 
+  async function move(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= items.length) return;
+    const ids = items.map((category) => category.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    setBusy(true);
+    try {
+      const res = await fetch("/api/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resource: "categories", ids }),
+      });
+      if (res.ok) router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Card>
       <CardHeader title={title} subtitle={subtitle} action={<span className="text-xs text-slate-500">{items.length}</span>} />
@@ -126,7 +144,7 @@ function CategorySection({
         {error ? <p className="text-xs font-medium text-rose-600">{error}</p> : null}
 
         <ul className="divide-y divide-slate-100">
-          {items.map((category) => (
+          {items.map((category, index) => (
             <li key={category.id} className="flex items-center gap-3 py-2.5">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -134,6 +152,24 @@ function CategorySection({
               />
               <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{category.name}</span>
               <div className="flex items-center gap-0.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Mover para cima"
+                  onClick={() => move(index, -1)}
+                  disabled={busy || index === 0}
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Mover para baixo"
+                  onClick={() => move(index, 1)}
+                  disabled={busy || index === items.length - 1}
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
                 <Button
                   variant="ghost"
                   size="icon"

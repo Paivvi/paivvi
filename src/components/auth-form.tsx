@@ -198,7 +198,7 @@ export function AuthForm() {
             width={1324}
             height={561}
             priority
-            className="h-11 w-auto"
+            className="h-auto w-full max-w-[560px] object-contain object-left"
           />
         </div>
 
@@ -234,14 +234,14 @@ export function AuthForm() {
 
       <div className="flex items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-md">
-          <div className="mb-8 lg:hidden">
+          <div className="mb-8 flex justify-center lg:hidden">
             <Image
               src="/brand/paivvi-logo.png"
               alt="Paivvi"
               width={1324}
               height={561}
               priority
-              className="h-10 w-auto"
+              className="h-16 w-auto sm:h-20"
             />
           </div>
 

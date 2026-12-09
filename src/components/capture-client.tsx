@@ -6,7 +6,6 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Check,
-  ChevronDown,
   ClipboardPaste,
   Loader2,
   Smartphone,
@@ -16,7 +15,8 @@ import {
 import { Button, Card, CardHeader, Field } from "@/components/ui";
 import { notifyInboxChanged } from "@/components/inbox-badge";
 import { cn } from "@/lib/cn";
-import { todayISO } from "@/lib/dates";
+import { cardInvoiceFor, cardInvoiceLabel } from "@/lib/cards";
+import { formatBR, todayISO } from "@/lib/dates";
 import { centsToInput, formatBRL, parseMoneyToCents } from "@/lib/money";
 import { parseCapture } from "@/lib/parse-capture";
 import type {
@@ -50,7 +50,6 @@ export function CaptureClient({
   const [accountId, setAccountId] = useState("");
   const [methodId, setMethodId] = useState("");
   const [status, setStatus] = useState<TxStatus>("confirmado");
-  const [showDetails, setShowDetails] = useState(false);
 
   const [pasteText, setPasteText] = useState("");
   const [items, setItems] = useState<InboxItem[]>(inbox);
@@ -62,9 +61,17 @@ export function CaptureClient({
   const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   const typeCategories = categories.filter((category) => category.type === type);
+  const selectedMethod = type === "despesa"
+    ? methods.find((method) => method.id === methodId)
+    : null;
+  const cardInvoice =
+    selectedMethod && selectedMethod.is_credit_card === 1
+      ? cardInvoiceFor(date, selectedMethod)
+      : null;
 
   function changeType(next: TxType) {
     setType(next);
+    if (next === "receita") setMethodId("");
     const current = categories.find((category) => category.id === categoryId);
     if (current && current.type !== next) setCategoryId("");
   }
@@ -91,7 +98,7 @@ export function CaptureClient({
           description,
           category_id: categoryId || null,
           account_id: accountId || null,
-          method_id: methodId || null,
+          method_id: type === "despesa" ? methodId || null : null,
           status,
           source: "captura",
         }),
@@ -136,7 +143,10 @@ export function CaptureClient({
   function interpret(text: string) {
     const parsed = parseCapture(text);
     if (parsed.amount_cents) setAmount(centsToInput(parsed.amount_cents));
-    if (parsed.type) setType(parsed.type);
+    if (parsed.type) {
+      setType(parsed.type);
+      if (parsed.type === "receita") setMethodId("");
+    }
     if (parsed.description) setDescription(parsed.description);
     if (parsed.date) setDate(parsed.date);
     setError(null);
@@ -276,49 +286,40 @@ export function CaptureClient({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowDetails((value) => !value)}
-          className="mt-4 flex w-full items-center justify-between text-xs font-semibold text-slate-500"
-        >
-          Mais detalhes
-          <ChevronDown className={cn("h-4 w-4 transition", showDetails && "rotate-180")} />
-        </button>
-
-        {showDetails ? (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field label="Data">
-              <input
-                className="input"
-                type="date"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </Field>
-            <Field label="Status">
-              <select
-                className="select"
-                value={status}
-                onChange={(event) => setStatus(event.target.value as TxStatus)}
-              >
-                <option value="confirmado">Confirmado</option>
-                <option value="previsto">Previsto</option>
-              </select>
-            </Field>
-            <Field label="Conta">
-              <select
-                className="select"
-                value={accountId}
-                onChange={(event) => setAccountId(event.target.value)}
-              >
-                <option value="">Sem conta</option>
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Data">
+            <input
+              className="input"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </Field>
+          <Field label="Status">
+            <select
+              className="select"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as TxStatus)}
+            >
+              <option value="confirmado">Confirmado</option>
+              <option value="previsto">Previsto</option>
+            </select>
+          </Field>
+          <Field label="Conta" className={type === "receita" ? "sm:col-span-2" : undefined}>
+            <select
+              className="select"
+              value={accountId}
+              onChange={(event) => setAccountId(event.target.value)}
+            >
+              <option value="">Sem conta</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {type === "despesa" ? (
             <Field label="Forma de pagamento">
               <select
                 className="select"
@@ -333,6 +334,18 @@ export function CaptureClient({
                 ))}
               </select>
             </Field>
+          ) : null}
+        </div>
+
+        {cardInvoice ? (
+          <div className="mt-3 rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5 text-[11px] leading-relaxed text-brand-900">
+            <span className="font-semibold">
+              Fatura de {cardInvoiceLabel(cardInvoice.invoiceMonth)}
+            </span>
+            {cardInvoice.dueDate ? <> · vence em {formatBR(cardInvoice.dueDate)}</> : null}
+            <span className="block text-brand-800/80">
+              A data do lançamento continua sendo a data da compra.
+            </span>
           </div>
         ) : null}
 
@@ -448,9 +461,9 @@ export function CaptureClient({
           <Smartphone className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-800">Quer capturar do iPhone?</p>
+          <p className="text-sm font-semibold text-slate-800">Quer capturar notificações?</p>
           <p className="text-[11px] leading-relaxed text-slate-500">
-            Configure um Atalho para enviar o texto da notificação em 1 toque.
+            No iPhone, use Atalhos. No Android, use um app de automação. Ou cole o texto aqui.
           </p>
         </div>
         <a

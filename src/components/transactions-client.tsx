@@ -89,6 +89,8 @@ export function TransactionsClient({
           account_id: account?.id ?? null,
           method_id: method?.id ?? null,
           status: rowStatus === 1 ? "confirmado" : "previsto",
+          invoice_month: null,
+          due_date: null,
           notes,
           category_name: category?.name ?? null,
           category_color: category?.color ?? null,
@@ -326,7 +328,7 @@ export function TransactionsClient({
                   <th className="px-5 py-3 font-medium">Data</th>
                   <th className="px-3 py-3 font-medium">Descrição</th>
                   <th className="px-3 py-3 font-medium">Categoria</th>
-                  <th className="px-3 py-3 font-medium">Conta / forma</th>
+                  <th className="px-3 py-3 font-medium">Conta</th>
                   <th className="px-3 py-3 font-medium">Status</th>
                   <th className="px-3 py-3 text-right font-medium">Valor</th>
                   <th className="px-5 py-3 text-right font-medium">Ações</th>
@@ -365,7 +367,7 @@ export function TransactionsClient({
                     </td>
                     <td className="px-3 py-3 text-xs text-slate-500">
                       {tx.account_name ?? "—"}
-                      {tx.method_name ? ` · ${tx.method_name}` : ""}
+                      {tx.type === "despesa" && tx.method_name ? ` · ${tx.method_name}` : ""}
                     </td>
                     <td className="px-3 py-3">
                       <Badge tone={tx.status === "confirmado" ? "brand" : "amber"}>

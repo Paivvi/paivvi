@@ -1,28 +1,78 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  BellRing,
   Check,
-  Cloud,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Database,
   Download,
+  ImagePlus,
   KeyRound,
   Loader2,
   LogOut,
+  Monitor,
   Pencil,
   Smartphone,
+  Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 import { Button, Card, CardHeader, Field, Modal } from "@/components/ui";
 import { FamilyCard } from "@/components/family-card";
 import { NotificationsCard } from "@/components/notifications-card";
+import { NAV_ITEMS } from "@/lib/nav";
+import { useDevice } from "@/lib/use-device";
 import type { FamilyOverview } from "@/lib/types";
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function resizeAvatar(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Arquivo de imagem inválido."));
+      image.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          reject(new Error("Não foi possível processar a imagem."));
+          return;
+        }
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, size, size);
+        const scale = Math.max(size / image.width, size / image.height);
+        const width = image.width * scale;
+        const height = image.height * scale;
+        context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.84));
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export function SettingsClient({
   name,
   email,
+  avatarUrl,
+  mobileNav,
   captureUrl,
   counts,
   memberSince,
@@ -30,12 +80,16 @@ export function SettingsClient({
 }: {
   name: string;
   email: string;
+  avatarUrl: string | null;
+  mobileNav: string[];
   captureUrl: string;
   counts: { transactions: number; categories: number; accounts: number };
   memberSince: string;
   family: FamilyOverview;
 }) {
   const router = useRouter();
+  const device = useDevice();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
@@ -44,6 +98,12 @@ export function SettingsClient({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(avatarUrl);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [mobileOrder, setMobileOrder] = useState<string[]>(mobileNav);
+  const [mobileSaving, setMobileSaving] = useState(false);
+  const [mobileSaved, setMobileSaved] = useState(false);
   const [form, setForm] = useState({
     name,
     email,
@@ -93,6 +153,61 @@ export function SettingsClient({
     }
   }
 
+  async function chooseAvatar(file: File | undefined) {
+    if (!file) return;
+    setAvatarError(null);
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Escolha um arquivo de imagem.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError("A imagem deve ter até 5 MB.");
+      return;
+    }
+
+    setAvatarBusy(true);
+    try {
+      const data = await resizeAvatar(file);
+      const res = await fetch("/api/profile/avatar", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatar: data }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setAvatarError(payload.error ?? "Não foi possível salvar a foto.");
+        return;
+      }
+      setAvatarPreview(data);
+      router.refresh();
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : "Falha ao processar a imagem.");
+    } finally {
+      setAvatarBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function removeAvatar() {
+    setAvatarError(null);
+    setAvatarBusy(true);
+    try {
+      const res = await fetch("/api/profile/avatar", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatar: null }),
+      });
+      if (!res.ok) {
+        setAvatarError("Não foi possível remover a foto.");
+        return;
+      }
+      setAvatarPreview(null);
+      router.refresh();
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(captureUrl);
@@ -128,11 +243,52 @@ export function SettingsClient({
     }
   }
 
+  function moveMobile(index: number, direction: -1 | 1) {
+    setMobileOrder((current) => {
+      const next = [...current];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  function removeMobile(href: string) {
+    setMobileOrder((current) => (current.length <= 1 ? current : current.filter((item) => item !== href)));
+  }
+
+  function addMobile(href: string) {
+    setMobileOrder((current) => (current.includes(href) ? current : [...current, href]));
+  }
+
+  async function saveMobileNav() {
+    setMobileSaving(true);
+    setMobileSaved(false);
+    try {
+      const res = await fetch("/api/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile_nav: mobileOrder }),
+      });
+      if (!res.ok) return;
+      setMobileSaved(true);
+      window.setTimeout(() => setMobileSaved(false), 4000);
+      router.refresh();
+    } finally {
+      setMobileSaving(false);
+    }
+  }
+
   async function logout() {
     setLoggingOut(true);
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
   }
+
+  const selectedMobile = mobileOrder
+    .map((href) => NAV_ITEMS.find((item) => item.href === href))
+    .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item));
+  const availableMobile = NAV_ITEMS.filter((item) => !mobileOrder.includes(item.href));
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -141,11 +297,57 @@ export function SettingsClient({
           Preferências
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Ajustes</h1>
-        <p className="mt-1 text-sm text-slate-500">Conta, atalho do iPhone, instalação e dados.</p>
+        <p className="mt-1 text-sm text-slate-500">Conta, notificações, instalação e dados.</p>
       </div>
 
       <Card>
-        <CardHeader title="Sua conta" subtitle="Dados de acesso" action={<UserRound className="h-4 w-4 text-slate-500" />} />
+        <CardHeader title="Sua conta" subtitle="Dados de acesso e foto" action={<UserRound className="h-4 w-4 text-slate-500" />} />
+        <div className="flex flex-col gap-4 px-5 pt-5 sm:flex-row sm:items-center">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-500 text-lg font-bold text-brand-950">
+            {avatarPreview ? (
+              <img src={avatarPreview} alt={name} className="h-full w-full object-cover" />
+            ) : (
+              initials(name) || "P"
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-800">Foto do perfil</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+              Aparece no menu e na barra do celular. A imagem é quadrada e fica salva na sua conta.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => fileRef.current?.click()}
+                disabled={avatarBusy}
+              >
+                {avatarBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ImagePlus className="h-3.5 w-3.5" />
+                )}
+                {avatarPreview ? "Trocar foto" : "Adicionar foto"}
+              </Button>
+              {avatarPreview ? (
+                <Button variant="ghost" size="sm" onClick={removeAvatar} disabled={avatarBusy}>
+                  <Trash2 className="h-3.5 w-3.5" /> Remover
+                </Button>
+              ) : null}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(event) => chooseAvatar(event.target.files?.[0])}
+              />
+            </div>
+            {avatarError ? (
+              <p className="mt-2 text-[11px] font-medium text-rose-600">{avatarError}</p>
+            ) : null}
+          </div>
+        </div>
+
         <div className="grid gap-3 p-5 pt-4 sm:grid-cols-2">
           <div className="rounded-xl bg-slate-50 px-3 py-2.5">
             <p className="text-[10px] uppercase tracking-wide text-slate-500">Nome</p>
@@ -185,16 +387,131 @@ export function SettingsClient({
 
       <NotificationsCard />
 
+      <Card>
+        <CardHeader
+          title="Barra inferior do celular"
+          subtitle="Escolha as seções e a ordem dos atalhos"
+          action={<Smartphone className="h-4 w-4 text-slate-500" />}
+        />
+        <div className="space-y-3 p-5 pt-4">
+          <div className="space-y-2">
+            {selectedMobile.map((item, index) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.href}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-brand-700" />
+                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-700">
+                    {item.label}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveMobile(index, -1)}
+                      disabled={index === 0}
+                      className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30"
+                      aria-label={`Mover ${item.label} para cima`}
+                    >
+                      <ChevronUp className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveMobile(index, 1)}
+                      disabled={index === selectedMobile.length - 1}
+                      className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30"
+                      aria-label={`Mover ${item.label} para baixo`}
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeMobile(item.href)}
+                      disabled={selectedMobile.length <= 1}
+                      className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+                      aria-label={`Remover ${item.label}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {availableMobile.length > 0 ? (
+            <div>
+              <p className="text-[11px] font-semibold text-slate-600">Adicionar seção</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {availableMobile.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.href}
+                      type="button"
+                      onClick={() => addMobile(item.href)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50"
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={saveMobileNav} disabled={mobileSaving}>
+              {mobileSaving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              Salvar barra inferior
+            </Button>
+            {mobileSaved ? (
+              <span className="text-[11px] font-semibold text-brand-600">Barra atualizada!</span>
+            ) : null}
+            <span className="text-[11px] text-slate-500">
+              {selectedMobile.length === 1
+                ? "1 seção na barra."
+                : `${selectedMobile.length} seções na barra.`}
+            </span>
+          </div>
+        </div>
+      </Card>
+
       <Card id="atalho">
         <CardHeader
-          title="Atalho do iPhone"
+          title="Importação de notificações"
           subtitle="Envie o texto de uma notificação ou comprovante em 1 toque"
-          action={<Smartphone className="h-4 w-4 text-slate-500" />}
+          action={<BellRing className="h-4 w-4 text-slate-500" />}
         />
         <div className="space-y-4 p-5 pt-4">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
-            O iOS <strong>não permite</strong> que nenhum app leia as notificações de outros apps.
-            Por isso, o caminho é um Atalho: você compartilha ou cola o texto e o app registra.
+            {device === "ios" ? (
+              <>
+                O iOS <strong>não permite</strong> que nenhum app leia as notificações de outros
+                apps. Por isso, o caminho é um Atalho: você compartilha ou cola o texto e o app
+                registra.
+              </>
+            ) : device === "android" ? (
+              <>
+                O Android <strong>também não permite</strong> que um PWA leia notificações de outros
+                apps diretamente. Use um app de automação (HTTP Shortcuts, Tasker ou MacroDroid)
+                para enviar o texto da notificação ao endereço abaixo. Não é automático por dentro
+                do Paivvi, mas funciona bem com um atalho na tela.
+              </>
+            ) : (
+              <>
+                Nenhum navegador lê notificações de outros apps. No celular, use o{" "}
+                <strong>Atalhos</strong> (iPhone) ou um app de automação (Android) para enviar o
+                texto ao endereço abaixo. No computador, você também pode colar o texto manualmente
+                na aba Captura.
+              </>
+            )}
           </div>
 
           <div>
@@ -212,28 +529,57 @@ export function SettingsClient({
             </p>
           </div>
 
-          <ol className="space-y-2 text-xs leading-relaxed text-slate-600">
-            <li>
-              <strong className="text-slate-800">1.</strong> Abra o app <strong>Atalhos</strong> e crie um atalho novo.
-            </li>
-            <li>
-              <strong className="text-slate-800">2.</strong> Adicione a ação{" "}
-              <strong>“Obter conteúdo de URL”</strong> e cole o endereço acima.
-            </li>
-            <li>
-              <strong className="text-slate-800">3.</strong> Em “Mostrar mais”, mude o método para{" "}
-              <strong>POST</strong> e o corpo para <strong>Texto</strong>, usando a variável{" "}
-              <strong>Entrada do atalho</strong>.
-            </li>
-            <li>
-              <strong className="text-slate-800">4.</strong> No início do atalho, adicione{" "}
-              <strong>“Receber entrada de texto”</strong> e ative “Mostrar na Folha de Compartilhamento”.
-            </li>
-            <li>
-              <strong className="text-slate-800">5.</strong> Pronto: compartilhe um texto com o atalho,
-              ou use “Tocar atrás” para abrir e colar rapidinho.
-            </li>
-          </ol>
+          {device === "ios" ? (
+            <ol className="space-y-2 text-xs leading-relaxed text-slate-600">
+              <li>
+                <strong className="text-slate-800">1.</strong> Abra o app <strong>Atalhos</strong> e
+                crie um atalho novo.
+              </li>
+              <li>
+                <strong className="text-slate-800">2.</strong> Adicione a ação{" "}
+                <strong>“Obter conteúdo de URL”</strong> e cole o endereço acima.
+              </li>
+              <li>
+                <strong className="text-slate-800">3.</strong> Em “Mostrar mais”, mude o método para{" "}
+                <strong>POST</strong> e o corpo para <strong>Texto</strong>, usando a variável{" "}
+                <strong>Entrada do atalho</strong>.
+              </li>
+              <li>
+                <strong className="text-slate-800">4.</strong> No início do atalho, adicione{" "}
+                <strong>“Receber entrada de texto”</strong> e ative “Mostrar na Folha de
+                Compartilhamento”.
+              </li>
+              <li>
+                <strong className="text-slate-800">5.</strong> Pronto: compartilhe um texto com o
+                atalho, ou use “Tocar atrás” para abrir e colar rapidinho.
+              </li>
+            </ol>
+          ) : device === "android" ? (
+            <ol className="space-y-2 text-xs leading-relaxed text-slate-600">
+              <li>
+                <strong className="text-slate-800">1.</strong> Instale o <strong>HTTP Shortcuts</strong>{" "}
+                (ou Tasker/MacroDroid) e crie um atalho novo.
+              </li>
+              <li>
+                <strong className="text-slate-800">2.</strong> Adicione uma requisição{" "}
+                <strong>POST</strong> para o endereço acima, com o corpo em texto contendo o
+                conteúdo da notificação.
+              </li>
+              <li>
+                <strong className="text-slate-800">3.</strong> Conceda acesso às notificações e use
+                a notificação do banco como gatilho (quando o app permitir).
+              </li>
+              <li>
+                <strong className="text-slate-800">4.</strong> Pronto: o texto cai na aba Captura
+                para você revisar e salvar.
+              </li>
+            </ol>
+          ) : (
+            <p className="text-xs leading-relaxed text-slate-600">
+              Abra esta página no celular para configurar o atalho. O endereço e o teste abaixo
+              funcionam em qualquer aparelho.
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" onClick={testCapture} disabled={testing}>
@@ -252,24 +598,38 @@ export function SettingsClient({
       <Card>
         <CardHeader
           title="Instalar como app"
-          subtitle="Funciona no iPhone, Android e Windows — sem loja de aplicativos"
-          action={<Smartphone className="h-4 w-4 text-slate-500" />}
+          subtitle="No seu dispositivo — sem loja de aplicativos"
+          action={<Monitor className="h-4 w-4 text-slate-500" />}
         />
         <div className="grid gap-3 p-5 pt-4 sm:grid-cols-2">
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs font-semibold text-slate-800">iPhone / iPad</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              Abra no <strong>Safari</strong> → botão Compartilhar →{" "}
-              <strong>Adicionar à Tela de Início</strong>.
-            </p>
-          </div>
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs font-semibold text-slate-800">Windows</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              Abra no <strong>Edge</strong> ou <strong>Chrome</strong> → ícone de instalar na barra
-              de endereço (ou menu → “Instalar aplicativo”).
-            </p>
-          </div>
+          {device === "ios" || device === "unknown" ? (
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-xs font-semibold text-slate-800">iPhone / iPad</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                Abra no <strong>Safari</strong> → botão Compartilhar →{" "}
+                <strong>Adicionar à Tela de Início</strong>. Para notificações push, use iOS 16.4+
+                com o app instalado.
+              </p>
+            </div>
+          ) : null}
+          {device === "android" || device === "unknown" ? (
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-xs font-semibold text-slate-800">Android</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                Abra no <strong>Chrome</strong> → menu de três pontos →{" "}
+                <strong>Instalar aplicativo</strong> (ou “Adicionar à tela inicial”).
+              </p>
+            </div>
+          ) : null}
+          {device === "desktop" || device === "unknown" ? (
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-xs font-semibold text-slate-800">Windows / Mac</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                Abra no <strong>Edge</strong> ou <strong>Chrome</strong> → ícone de instalar na
+                barra de endereço (ou menu → “Instalar aplicativo”).
+              </p>
+            </div>
+          ) : null}
         </div>
       </Card>
 
@@ -296,26 +656,6 @@ export function SettingsClient({
         <div className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-500">
           Os dados ficam no <strong className="text-slate-600">Neon (Postgres)</strong> e o app roda
           na Vercel. O CSV é um backup portátil: guarde uma cópia de vez em quando.
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader
-          title="Publicar de graça"
-          subtitle="Para acessar de qualquer lugar"
-          action={<Cloud className="h-4 w-4 text-slate-500" />}
-        />
-        <div className="space-y-2 p-5 pt-4 text-[11px] leading-relaxed text-slate-500">
-          <p>
-            O Paivvi já está estruturado para <strong className="text-slate-700">Vercel</strong> (site)
-            + <strong className="text-slate-700">Neon</strong> (Postgres, login e isolamento por
-            usuário). O passo a passo de deploy e das variáveis está no{" "}
-            <code className="font-mono">README.md</code>.
-          </p>
-          <p>
-            O plano gratuito é suficiente para uso pessoal. Se o computador ficar desligado, o app
-            continua no ar pela Vercel.
-          </p>
         </div>
       </Card>
 

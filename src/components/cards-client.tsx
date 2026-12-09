@@ -11,7 +11,7 @@ import {
   ReceiptText,
   Settings2,
 } from "lucide-react";
-import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal } from "@/components/ui";
 import { addMonths, formatBR, monthLabelLong } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import type { CardOverview, PaymentMethod, TransactionView } from "@/lib/types";
@@ -26,6 +26,11 @@ export function CardsClient({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [configMethod, setConfigMethod] = useState<PaymentMethod | null>(null);
+  const [configClosing, setConfigClosing] = useState("");
+  const [configDue, setConfigDue] = useState("");
+  const [configBusy, setConfigBusy] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   function goMonth(month: string) {
     router.push(`/cartoes?mes=${month}`);
@@ -79,6 +84,40 @@ export function CardsClient({
       setError("Falha de conexão. Tente novamente.");
     } finally {
       setBusy(null);
+    }
+  }
+
+  function openConfig(method: PaymentMethod) {
+    setConfigMethod(method);
+    setConfigClosing(method.closing_day ? String(method.closing_day) : "");
+    setConfigDue(method.due_day ? String(method.due_day) : "");
+    setConfigError(null);
+  }
+
+  async function saveConfig() {
+    if (!configMethod) return;
+    setConfigBusy(true);
+    setConfigError(null);
+    try {
+      const res = await fetch(`/api/methods/${configMethod.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          closing_day: configClosing ? Number(configClosing) : null,
+          due_day: configDue ? Number(configDue) : null,
+        }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setConfigError(data.error ?? "Não foi possível salvar.");
+        return;
+      }
+      setConfigMethod(null);
+      router.refresh();
+    } catch {
+      setConfigError("Falha de conexão. Tente novamente.");
+    } finally {
+      setConfigBusy(false);
     }
   }
 
@@ -175,6 +214,21 @@ export function CardsClient({
                 <span>Confirmado {formatBRL(card.confirmed)}</span>
                 <span>Previsto {formatBRL(card.previsto)}</span>
               </div>
+              <button
+                type="button"
+                onClick={() => openConfig(card.method)}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline"
+              >
+                <Settings2 className="h-3 w-3" />
+                {card.method.closing_day || card.method.due_day
+                  ? [
+                      card.method.closing_day ? `fecha dia ${card.method.closing_day}` : null,
+                      card.method.due_day ? `vence dia ${card.method.due_day}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "Configurar fechamento e vencimento"}
+              </button>
 
               <div className="mt-3 flex items-center gap-2">
                 <Button
@@ -292,7 +346,28 @@ export function CardsClient({
               />
               <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
                 {method.name}
+                {method.is_credit_card ? (
+                  <span className="block text-[10px] text-slate-500">
+                    {method.closing_day || method.due_day
+                      ? [
+                          method.closing_day ? `fecha dia ${method.closing_day}` : null,
+                          method.due_day ? `vence dia ${method.due_day}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : "sem fechamento configurado"}
+                  </span>
+                ) : null}
               </span>
+              {method.is_credit_card ? (
+                <button
+                  type="button"
+                  onClick={() => openConfig(method)}
+                  className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-brand-700 transition hover:bg-brand-50"
+                >
+                  Ajustar
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => toggleCard(method)}
@@ -323,10 +398,76 @@ export function CardsClient({
 
       {byMethod.size > 0 ? (
         <p className="px-1 text-[11px] leading-relaxed text-slate-500">
-          A fatura usa o mês do lançamento. Ao marcar como paga, os previstos daquele cartão no
-          mês são confirmados. Se houver parcelas em outros meses, elas continuam previstas.
+          A fatura usa o dia de fechamento do cartão: compras até o fechamento entram na fatura do
+          mês; depois dele, vão para a fatura seguinte. O vencimento aparece na fatura
+          correspondente. Ao marcar como paga, os previstos daquela fatura são confirmados.
         </p>
       ) : null}
+
+      <Modal
+        open={Boolean(configMethod)}
+        onClose={() => {
+          if (!configBusy) setConfigMethod(null);
+        }}
+        title="Fechamento e vencimento"
+        description={
+          configMethod
+            ? `Configure a fatura de ${configMethod.name}. Ex.: fecha dia 13 e paga dia 20.`
+            : undefined
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Dia de fechamento">
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={31}
+                value={configClosing}
+                onChange={(event) => setConfigClosing(event.target.value)}
+                placeholder="Ex.: 13"
+              />
+            </Field>
+            <Field label="Dia de pagamento">
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={31}
+                value={configDue}
+                onChange={(event) => setConfigDue(event.target.value)}
+                placeholder="Ex.: 20"
+              />
+            </Field>
+          </div>
+          <p className="rounded-xl border border-brand-100 bg-brand-50 px-3 py-2 text-[11px] leading-relaxed text-brand-900">
+            Compra até o dia {configClosing || "de fechamento"} entra na fatura do mês. Depois
+            disso, entra na fatura seguinte. O vencimento é no mês da fatura (ou no seguinte, se o
+            dia de pagamento for menor que o de fechamento).
+          </p>
+          {configError ? (
+            <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+              {configError}
+            </div>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setConfigMethod(null)}
+              disabled={configBusy}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={saveConfig} disabled={configBusy}>
+              {configBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Salvar
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

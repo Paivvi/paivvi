@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { monthEnd, monthStart } from "@/lib/dates";
+import { addMonths, monthEnd, monthStart } from "@/lib/dates";
+import { cardInvoiceFor } from "@/lib/cards";
 import type { PaymentMethod } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -36,6 +37,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, confirmed: 0 });
   }
 
+  const candidates = await db
+    .prepare(
+      `SELECT id, date FROM transactions
+       WHERE user_id = ? AND method_id = ? AND type = 'despesa'
+         AND date >= ? AND date <= ?`
+    )
+    .all<{ id: string; date: string }>(
+      user.dataUserId,
+      methodId,
+      monthStart(addMonths(month, -1)),
+      monthEnd(month)
+    );
+  const invoiceIds = candidates
+    .filter((row) => cardInvoiceFor(row.date, method).invoiceMonth === month)
+    .map((row) => row.id);
+
   await db
     .prepare(
       `INSERT INTO card_payments (user_id, method_id, month, paid_at)
@@ -50,15 +67,17 @@ export async function POST(request: Request) {
       new Date().toISOString()
     );
 
-  const result = await db
-    .prepare(
-      `UPDATE transactions
-       SET status = 'confirmado',
-           updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
-       WHERE user_id = ? AND method_id = ? AND type = 'despesa' AND status = 'previsto'
-         AND date >= ? AND date <= ?`
-    )
-    .run(user.dataUserId, methodId, monthStart(month), monthEnd(month));
+  if (invoiceIds.length > 0) {
+    await db
+      .prepare(
+        `UPDATE transactions
+         SET status = 'confirmado',
+             updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+         WHERE user_id = ? AND method_id = ? AND type = 'despesa' AND status = 'previsto'
+           AND id = ANY(?::text[])`
+      )
+      .run(user.dataUserId, methodId, invoiceIds);
+  }
 
-  return NextResponse.json({ ok: true, confirmed: Number(result.changes) });
+  return NextResponse.json({ ok: true, confirmed: invoiceIds.length });
 }

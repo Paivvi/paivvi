@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { cardInvoiceFor } from "./cards";
 import {
   addMonths,
   formatBR,
@@ -22,6 +23,7 @@ import type {
   InboxItem,
   MonthTotals,
   PaymentMethod,
+  RecurringRule,
   TransactionView,
   TxType,
 } from "./types";
@@ -42,6 +44,8 @@ function mapTransaction(row: Row): TransactionView {
     status: row.status as TransactionView["status"],
     source: String(row.source),
     external_id: (row.external_id as string) ?? null,
+    invoice_month: (row.invoice_month as string) ?? null,
+    due_date: (row.due_date as string) ?? null,
     notes: (row.notes as string) ?? null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
@@ -65,17 +69,17 @@ export async function getLookups(
   const [categories, accounts, methods] = await Promise.all([
     db
       .prepare(
-        `SELECT * FROM categories WHERE user_id = ?${filter} ORDER BY type ASC, name ASC`
+        `SELECT * FROM categories WHERE user_id = ?${filter} ORDER BY type ASC, sort_order ASC, name ASC`
       )
       .all<Category>(userId),
     db
       .prepare(
-        `SELECT * FROM accounts WHERE user_id = ?${filter} ORDER BY kind ASC, name ASC`
+        `SELECT * FROM accounts WHERE user_id = ?${filter} ORDER BY sort_order ASC, name ASC`
       )
       .all<Account>(userId),
     db
       .prepare(
-        `SELECT * FROM payment_methods WHERE user_id = ?${filter} ORDER BY name ASC`
+        `SELECT * FROM payment_methods WHERE user_id = ?${filter} ORDER BY sort_order ASC, name ASC`
       )
       .all<PaymentMethod>(userId),
   ]);
@@ -103,7 +107,7 @@ export async function getBalances(
        LEFT JOIN transactions t ON t.account_id = a.id
        WHERE a.user_id = ? AND a.archived = 0
        GROUP BY a.id
-       ORDER BY balance DESC`
+       ORDER BY a.sort_order ASC, a.name ASC`
     )
     .all<Account & { balance: number }>(userId);
 
@@ -140,66 +144,71 @@ export async function getCardOverview(
   month: string
 ): Promise<CardOverview> {
   const db = getDb();
-  const from = monthStart(month);
+  const from = monthStart(addMonths(month, -1));
   const to = monthEnd(month);
 
-  const cardRows = await db
-    .prepare(
-      `SELECT m.id, m.user_id, m.name, m.is_credit_card, m.archived, cp.paid_at,
-              COALESCE(SUM(t.amount_cents), 0) AS total,
-              COALESCE(SUM(CASE WHEN t.status = 'confirmado' THEN t.amount_cents ELSE 0 END), 0) AS confirmed,
-              COALESCE(SUM(CASE WHEN t.status = 'previsto' THEN t.amount_cents ELSE 0 END), 0) AS previsto,
-              COUNT(t.id) AS tx_count
-       FROM payment_methods m
-       LEFT JOIN transactions t
-         ON t.method_id = m.id AND t.user_id = m.user_id
-        AND t.type = 'despesa' AND t.date >= ? AND t.date <= ?
-       LEFT JOIN card_payments cp
-         ON cp.method_id = m.id AND cp.user_id = m.user_id AND cp.month = ?
-       WHERE m.user_id = ? AND m.is_credit_card = 1 AND m.archived = 0
-       GROUP BY m.id, m.user_id, m.name, m.is_credit_card, m.archived, cp.paid_at
-       ORDER BY m.name ASC`
-    )
-    .all<PaymentMethod & {
-      paid_at: string | null;
-      total: number;
-      confirmed: number;
-      previsto: number;
-      tx_count: number;
-    }>(from, to, month, userId);
+  const [methodRows, transactionRows, paidRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT * FROM payment_methods
+         WHERE user_id = ? AND is_credit_card = 1 AND archived = 0
+         ORDER BY sort_order ASC, name ASC`
+      )
+      .all<PaymentMethod>(userId),
+    db
+      .prepare(
+        `SELECT t.*, c.name AS category_name, c.color AS category_color,
+                a.name AS account_name, m.name AS method_name
+         FROM transactions t
+         JOIN payment_methods m ON m.id = t.method_id AND m.is_credit_card = 1
+         LEFT JOIN categories c ON c.id = t.category_id
+         LEFT JOIN accounts a ON a.id = t.account_id
+         WHERE t.user_id = ? AND t.type = 'despesa' AND t.date >= ? AND t.date <= ?
+         ORDER BY t.date ASC, m.name ASC, t.created_at ASC`
+      )
+      .all<Row>(userId, from, to),
+    db
+      .prepare(
+        `SELECT * FROM card_payments WHERE user_id = ? AND month = ?`
+      )
+      .all<{ method_id: string; paid_at: string }>(userId, month),
+  ]);
 
-  const transactionRows = await db
-    .prepare(
-      `SELECT t.*, c.name AS category_name, c.color AS category_color,
-              a.name AS account_name, m.name AS method_name
-       FROM transactions t
-       JOIN payment_methods m ON m.id = t.method_id AND m.is_credit_card = 1
-       LEFT JOIN categories c ON c.id = t.category_id
-       LEFT JOIN accounts a ON a.id = t.account_id
-       WHERE t.user_id = ? AND t.type = 'despesa' AND t.date >= ? AND t.date <= ?
-       ORDER BY t.date ASC, m.name ASC, t.created_at ASC`
-    )
-    .all<Row>(userId, from, to);
+  const methodsById = new Map(methodRows.map((method) => [method.id, method]));
+  const paidByMethod = new Map(paidRows.map((row) => [row.method_id, row.paid_at]));
 
-  const cards: CardSummary[] = cardRows.map((row) => ({
-    method: {
-      id: row.id,
-      user_id: row.user_id,
-      name: row.name,
-      is_credit_card: Number(row.is_credit_card),
-      archived: Number(row.archived),
-    },
-    total: Number(row.total),
-    confirmed: Number(row.confirmed),
-    previsto: Number(row.previsto),
-    count: Number(row.tx_count),
-    paidAt: row.paid_at ?? null,
-  }));
+  const visible = transactionRows
+    .map(mapTransaction)
+    .filter((row) => {
+      if (!row.method_id) return false;
+      const method = methodsById.get(row.method_id);
+      if (!method) return false;
+      return cardInvoiceFor(row.date, method).invoiceMonth === month;
+    });
+
+  const cards: CardSummary[] = methodRows.map((method) => {
+    const items = visible.filter((row) => row.method_id === method.id);
+    const total = items.reduce((acc, row) => acc + row.amount_cents, 0);
+    const confirmed = items
+      .filter((row) => row.status === "confirmado")
+      .reduce((acc, row) => acc + row.amount_cents, 0);
+    const previsto = items
+      .filter((row) => row.status === "previsto")
+      .reduce((acc, row) => acc + row.amount_cents, 0);
+    return {
+      method,
+      total,
+      confirmed,
+      previsto,
+      count: items.length,
+      paidAt: paidByMethod.get(method.id) ?? null,
+    };
+  });
 
   return {
     month,
     cards,
-    transactions: transactionRows.map(mapTransaction),
+    transactions: visible,
     total: cards.reduce((acc, card) => acc + card.total, 0),
     previsto: cards.reduce((acc, card) => acc + card.previsto, 0),
   };
@@ -421,7 +430,9 @@ export async function getDashboard(
     .all<{ name: string; total: number }>(userId, from, to);
 
   const balances = await getBalances(userId);
-  const totalBalance = balances.reduce((acc, item) => acc + item.balance, 0);
+  const totalBalance = balances
+    .filter((item) => item.account.include_in_total !== 0)
+    .reduce((acc, item) => acc + item.balance, 0);
 
   const recentRows = await db
     .prepare(
@@ -480,3 +491,13 @@ export async function getDashboard(
     months: await getMonthOptions(userId),
   };
 }
+
+export async function getRecurringRules(userId: string): Promise<RecurringRule[]> {
+  const rows = await getDb()
+    .prepare(
+      `SELECT * FROM recurring_rules WHERE user_id = ? ORDER BY active DESC, type ASC, description ASC`
+    )
+    .all<RecurringRule>(userId);
+  return rows.map((row) => ({ ...row }));
+}
+

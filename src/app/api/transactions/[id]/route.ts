@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { cardFieldsForTransaction } from "@/lib/tx";
 import type { Transaction } from "@/lib/types";
 import type { TxStatus, TxType } from "@/lib/types";
 import { parseMoneyToCents } from "@/lib/money";
@@ -53,7 +54,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return found ? String(value) : null;
   };
 
-  const [category_id, account_id, method_id] = await Promise.all([
+  const [category_id, account_id, resolvedMethodId] = await Promise.all([
     body.category_id === undefined
       ? existing.category_id
       : validRef("categories", body.category_id),
@@ -62,11 +63,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
       ? existing.method_id
       : validRef("payment_methods", body.method_id),
   ]);
+  const method_id = type === "receita" ? null : resolvedMethodId;
+  const card = await cardFieldsForTransaction(user.dataUserId, type, date, method_id);
 
   await db
     .prepare(
       `UPDATE transactions SET type = ?, date = ?, amount_cents = ?, description = ?,
          category_id = ?, account_id = ?, method_id = ?, status = ?, notes = ?,
+         invoice_month = ?, due_date = ?,
          updated_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
        WHERE id = ? AND user_id = ?`
     )
@@ -80,6 +84,8 @@ export async function PATCH(request: Request, ctx: Ctx) {
       method_id,
       status,
       body.notes !== undefined ? (body.notes ? String(body.notes).slice(0, 1000) : null) : existing.notes,
+      card.invoice_month,
+      card.due_date,
       id,
       user.dataUserId
     );

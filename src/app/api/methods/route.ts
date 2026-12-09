@@ -10,10 +10,34 @@ export async function POST(request: Request) {
   const name = String(body?.name ?? "").trim();
   if (!name) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
 
+  const isCreditCard = body?.is_credit_card ? 1 : 0;
+  const closingDay =
+    body?.closing_day !== undefined && body.closing_day !== null && body.closing_day !== ""
+      ? Math.min(31, Math.max(1, Math.round(Number(body.closing_day))))
+      : null;
+  const dueDay =
+    body?.due_day !== undefined && body.due_day !== null && body.due_day !== ""
+      ? Math.min(31, Math.max(1, Math.round(Number(body.due_day))))
+      : null;
+
+  const db = getDb();
+  const maxRow = await db
+    .prepare("SELECT COALESCE(MAX(sort_order), -1) AS max FROM payment_methods WHERE user_id = ?")
+    .get<{ max: number }>(user.dataUserId);
   const id = crypto.randomUUID();
-  await getDb()
-    .prepare("INSERT INTO payment_methods (id, user_id, name) VALUES (?, ?, ?)")
-    .run(id, user.dataUserId, name.slice(0, 60));
+  await db
+    .prepare(
+      "INSERT INTO payment_methods (id, user_id, name, is_credit_card, closing_day, due_day, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    )
+    .run(
+      id,
+      user.dataUserId,
+      name.slice(0, 60),
+      isCreditCard,
+      closingDay,
+      dueDay,
+      Number(maxRow?.max ?? -1) + 1
+    );
 
   return NextResponse.json({ ok: true, id });
 }

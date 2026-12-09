@@ -9,6 +9,8 @@ export interface User {
   password_hash: string;
   capture_token: string;
   household_id: string | null;
+  avatar_url: string | null;
+  mobile_nav: string | null;
   created_at: string;
 }
 
@@ -27,6 +29,7 @@ export interface Category {
   type: TxType;
   color: string | null;
   icon: string | null;
+  sort_order: number;
   archived: number;
 }
 
@@ -37,6 +40,8 @@ export interface Account {
   kind: AccountKind;
   initial_balance_cents: number;
   is_food_benefit: number;
+  include_in_total: number;
+  sort_order: number;
   archived: number;
 }
 
@@ -45,6 +50,9 @@ export interface PaymentMethod {
   user_id: string;
   name: string;
   is_credit_card: number;
+  closing_day: number | null;
+  due_day: number | null;
+  sort_order: number;
   archived: number;
 }
 
@@ -61,6 +69,8 @@ export interface Transaction {
   status: TxStatus;
   source: string;
   external_id: string | null;
+  invoice_month: string | null;
+  due_date: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -76,6 +86,8 @@ export interface TransactionRow {
   account_id: string | null;
   method_id: string | null;
   status: TxStatus;
+  invoice_month: string | null;
+  due_date: string | null;
   notes: string | null;
   category_name: string | null;
   category_color: string | null;

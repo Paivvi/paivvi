@@ -8,11 +8,15 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   capture_token TEXT NOT NULL UNIQUE,
   household_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  avatar_url TEXT,
+  mobile_nav TEXT,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
 
 -- Bancos antigos precisam da coluna criada via ALTER (CREATE TABLE IF NOT EXISTS não altera).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS household_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile_nav TEXT;
 CREATE INDEX IF NOT EXISTS idx_users_household ON users(household_id);
 
 CREATE TABLE IF NOT EXISTS family_invites (
@@ -52,23 +56,35 @@ CREATE TABLE IF NOT EXISTS accounts (
   kind TEXT NOT NULL DEFAULT 'bank',
   initial_balance_cents INTEGER NOT NULL DEFAULT 0,
   is_food_benefit INTEGER NOT NULL DEFAULT 0,
+  include_in_total INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
   external_id TEXT,
   archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS include_in_total INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_ext ON accounts(user_id, external_id) WHERE external_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_accounts_order ON accounts(user_id, archived, sort_order, name);
 
 CREATE TABLE IF NOT EXISTS payment_methods (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   is_credit_card INTEGER NOT NULL DEFAULT 0,
+  closing_day INTEGER,
+  due_day INTEGER,
+  sort_order INTEGER NOT NULL DEFAULT 0,
   external_id TEXT,
   archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
 ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS is_credit_card INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS closing_day INTEGER;
+ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS due_day INTEGER;
+ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_methods_ext ON payment_methods(user_id, external_id) WHERE external_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_methods_order ON payment_methods(user_id, archived, sort_order, name);
 
 CREATE TABLE IF NOT EXISTS push_subscriptions (
   id TEXT PRIMARY KEY,
@@ -97,11 +113,14 @@ CREATE TABLE IF NOT EXISTS categories (
   type TEXT NOT NULL CHECK (type IN ('receita', 'despesa')),
   color TEXT,
   icon TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
   external_id TEXT,
   archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_ext ON categories(user_id, external_id) WHERE external_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_categories_order ON categories(user_id, archived, type, sort_order, name);
 
 CREATE TABLE IF NOT EXISTS transactions (
   id TEXT PRIMARY KEY,
@@ -116,13 +135,18 @@ CREATE TABLE IF NOT EXISTS transactions (
   status TEXT NOT NULL DEFAULT 'confirmado' CHECK (status IN ('confirmado', 'previsto')),
   source TEXT NOT NULL DEFAULT 'manual',
   external_id TEXT,
+  invoice_month TEXT,
+  due_date TEXT,
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),
   updated_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS invoice_month TEXT;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS due_date TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_ext ON transactions(user_id, external_id) WHERE external_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_tx_user_cat ON transactions(user_id, category_id);
+CREATE INDEX IF NOT EXISTS idx_tx_user_invoice ON transactions(user_id, method_id, invoice_month);
 
 CREATE TABLE IF NOT EXISTS recurring_rules (
   id TEXT PRIMARY KEY,

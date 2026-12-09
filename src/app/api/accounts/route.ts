@@ -19,12 +19,34 @@ export async function POST(request: Request) {
       ? Math.round(body.initial_balance_cents)
       : parseMoneyToCents(String(body?.initial_balance ?? "")) ?? 0;
 
+  const db = getDb();
+  const maxRow = await db
+    .prepare("SELECT COALESCE(MAX(sort_order), -1) AS max FROM accounts WHERE user_id = ?")
+    .get<{ max: number }>(user.dataUserId);
+  const includeInTotal =
+    body?.include_in_total !== undefined
+      ? body.include_in_total
+        ? 1
+        : 0
+      : kind === "benefit"
+        ? 0
+        : 1;
+
   const id = crypto.randomUUID();
-  await getDb()
+  await db
     .prepare(
-      "INSERT INTO accounts (id, user_id, name, kind, initial_balance_cents, is_food_benefit) VALUES (?, ?, ?, ?, ?, ?)"
+      "INSERT INTO accounts (id, user_id, name, kind, initial_balance_cents, is_food_benefit, include_in_total, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     )
-    .run(id, user.dataUserId, name.slice(0, 60), kind, cents, kind === "benefit" ? 1 : 0);
+    .run(
+      id,
+      user.dataUserId,
+      name.slice(0, 60),
+      kind,
+      cents,
+      kind === "benefit" ? 1 : 0,
+      includeInTotal,
+      Number(maxRow?.max ?? -1) + 1
+    );
 
   return NextResponse.json({ ok: true, id });
 }

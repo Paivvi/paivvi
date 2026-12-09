@@ -1,6 +1,7 @@
 import { getDb } from "./db";
+import { cardInvoiceFor } from "./cards";
 import { parseMoneyToCents } from "./money";
-import type { TxStatus, TxType } from "./types";
+import type { PaymentMethod, TxStatus, TxType } from "./types";
 
 type Row = Record<string, unknown>;
 
@@ -13,6 +14,8 @@ export interface TxInput {
   account_id: string | null;
   method_id: string | null;
   status: TxStatus;
+  invoice_month: string | null;
+  due_date: string | null;
   notes: string | null;
   source?: string;
   external_id?: string | null;
@@ -32,6 +35,25 @@ async function refBelongsToUser(
     .prepare(`SELECT id FROM ${table} WHERE id = ? AND user_id = ?`)
     .get<Row>(id, userId);
   return row ? id : null;
+}
+
+export async function cardFieldsForTransaction(
+  userId: string,
+  type: TxType,
+  date: string,
+  methodId: string | null
+): Promise<{ invoice_month: string | null; due_date: string | null }> {
+  if (type !== "despesa" || !methodId) {
+    return { invoice_month: null, due_date: null };
+  }
+  const method = await getDb()
+    .prepare(
+      "SELECT * FROM payment_methods WHERE id = ? AND user_id = ? AND is_credit_card = 1"
+    )
+    .get<PaymentMethod>(methodId, userId);
+  if (!method) return { invoice_month: null, due_date: null };
+  const invoice = cardInvoiceFor(date, method);
+  return { invoice_month: invoice.invoiceMonth, due_date: invoice.dueDate };
 }
 
 export async function normalizeTxInput(
@@ -57,11 +79,14 @@ export async function normalizeTxInput(
 
   const description = String(body.description ?? "").trim().slice(0, 240);
 
-  const [categoryId, accountId, methodId] = await Promise.all([
+  const [categoryId, accountId, rawMethodId] = await Promise.all([
     refBelongsToUser("categories", (body.category_id as string) || null, userId),
     refBelongsToUser("accounts", (body.account_id as string) || null, userId),
     refBelongsToUser("payment_methods", (body.method_id as string) || null, userId),
   ]);
+
+  const methodId = type === "receita" ? null : rawMethodId;
+  const card = await cardFieldsForTransaction(userId, type, date, methodId);
 
   return {
     ok: true,
@@ -74,6 +99,8 @@ export async function normalizeTxInput(
       account_id: accountId,
       method_id: methodId,
       status,
+      invoice_month: card.invoice_month,
+      due_date: card.due_date,
       notes: body.notes ? String(body.notes).slice(0, 1000) : null,
       source: body.source ? String(body.source) : "manual",
       external_id: body.external_id ? String(body.external_id) : null,
@@ -86,8 +113,8 @@ export async function insertTransaction(userId: string, tx: TxInput): Promise<st
   const id = crypto.randomUUID();
   await db.prepare(
     `INSERT INTO transactions
-      (id, user_id, type, date, amount_cents, description, category_id, account_id, method_id, status, source, external_id, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, user_id, type, date, amount_cents, description, category_id, account_id, method_id, status, source, external_id, invoice_month, due_date, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     userId,
@@ -101,6 +128,8 @@ export async function insertTransaction(userId: string, tx: TxInput): Promise<st
     tx.status,
     tx.source ?? "manual",
     tx.external_id ?? null,
+    tx.invoice_month,
+    tx.due_date,
     tx.notes
   );
   return id;

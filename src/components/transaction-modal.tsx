@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDownCircle, ArrowUpCircle, Loader2 } from "lucide-react";
 import { Modal, Button, Field } from "@/components/ui";
-import { todayISO } from "@/lib/dates";
+import { cardInvoiceFor, cardInvoiceLabel } from "@/lib/cards";
+import { formatBR, todayISO } from "@/lib/dates";
 import { centsToInput, parseMoneyToCents } from "@/lib/money";
 import type { Account, Category, PaymentMethod, TransactionRow, TxStatus, TxType } from "@/lib/types";
 
@@ -48,7 +49,7 @@ export function TransactionModal({
       setDescription(initial.description);
       setCategoryId(initial.category_id ?? "");
       setAccountId(initial.account_id ?? "");
-      setMethodId(initial.method_id ?? "");
+      setMethodId(initial.type === "receita" ? "" : (initial.method_id ?? ""));
       setStatus(initial.status);
       setNotes(initial.notes ?? "");
     } else {
@@ -65,9 +66,17 @@ export function TransactionModal({
   }, [open, initial, initialType]);
 
   const typeCategories = categories.filter((category) => category.type === type);
+  const selectedMethod = type === "despesa"
+    ? methods.find((method) => method.id === methodId)
+    : null;
+  const cardInvoice =
+    selectedMethod && selectedMethod.is_credit_card === 1
+      ? cardInvoiceFor(date, selectedMethod)
+      : null;
 
   function changeType(next: TxType) {
     setType(next);
+    if (next === "receita") setMethodId("");
     const current = categories.find((category) => category.id === categoryId);
     if (current && current.type !== next) setCategoryId("");
   }
@@ -94,7 +103,7 @@ export function TransactionModal({
           description,
           category_id: categoryId || null,
           account_id: accountId || null,
-          method_id: methodId || null,
+          method_id: type === "despesa" ? methodId || null : null,
           status,
           notes,
         }),
@@ -211,7 +220,7 @@ export function TransactionModal({
           </select>
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className={`grid gap-3 ${type === "despesa" ? "grid-cols-2" : "grid-cols-1"}`}>
           <Field label="Conta">
             <select
               className="select"
@@ -226,21 +235,35 @@ export function TransactionModal({
               ))}
             </select>
           </Field>
-          <Field label="Forma">
-            <select
-              className="select"
-              value={methodId}
-              onChange={(event) => setMethodId(event.target.value)}
-            >
-              <option value="">Sem forma</option>
-              {methods.map((method) => (
-                <option key={method.id} value={method.id}>
-                  {method.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {type === "despesa" ? (
+            <Field label="Forma de pagamento">
+              <select
+                className="select"
+                value={methodId}
+                onChange={(event) => setMethodId(event.target.value)}
+              >
+                <option value="">Sem forma</option>
+                {methods.map((method) => (
+                  <option key={method.id} value={method.id}>
+                    {method.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
         </div>
+
+        {cardInvoice ? (
+          <div className="rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5 text-[11px] leading-relaxed text-brand-900">
+            <span className="font-semibold">
+              Fatura de {cardInvoiceLabel(cardInvoice.invoiceMonth)}
+            </span>
+            {cardInvoice.dueDate ? <> · vence em {formatBR(cardInvoice.dueDate)}</> : null}
+            <span className="block text-brand-800/80">
+              A data do lançamento continua sendo a data da compra.
+            </span>
+          </div>
+        ) : null}
 
         <Field label="Observações (opcional)">
           <textarea
