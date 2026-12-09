@@ -289,6 +289,7 @@ export function SettingsClient({
     .map((href) => NAV_ITEMS.find((item) => item.href === href))
     .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item));
   const availableMobile = NAV_ITEMS.filter((item) => !mobileOrder.includes(item.href));
+  const isMobileDevice = device === "android" || device === "ios";
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -387,7 +388,7 @@ export function SettingsClient({
 
       <NotificationsCard />
 
-      {device !== "desktop" ? (
+      {isMobileDevice ? (
         <Card>
           <CardHeader
             title="Barra inferior do celular"
@@ -485,7 +486,7 @@ export function SettingsClient({
         </Card>
       ) : null}
 
-      {device !== "desktop" ? (
+      {isMobileDevice ? (
         <Card id="atalho">
         <CardHeader
           title="Importação de notificações"
