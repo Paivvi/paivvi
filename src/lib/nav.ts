@@ -14,6 +14,7 @@ import {
 export interface NavItem {
   href: string;
   label: string;
+  shortLabel?: string;
   icon: LucideIcon;
 }
 
@@ -22,7 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/receitas", label: "Receitas", icon: TrendingUp },
   { href: "/despesas", label: "Despesas", icon: TrendingDown },
   { href: "/cartoes", label: "Cartões", icon: CreditCard },
-  { href: "/padroes", label: "Padrões", icon: Repeat2 },
+  { href: "/padroes", label: "Contas Recorrentes", shortLabel: "Recorrentes", icon: Repeat2 },
   { href: "/captura", label: "Captura", icon: Plus },
   { href: "/categorias", label: "Categorias", icon: Tags },
   { href: "/contas", label: "Contas", icon: Wallet },

@@ -30,7 +30,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const existing = await db
     .prepare("SELECT * FROM recurring_rules WHERE id = ? AND user_id = ?")
     .get<RecurringRule>(id, user.dataUserId);
-  if (!existing) return NextResponse.json({ error: "Padrão não encontrado." }, { status: 404 });
+  if (!existing) return NextResponse.json({ error: "Conta recorrente não encontrada." }, { status: 404 });
 
   const type = body.type === "receita" || body.type === "despesa" ? body.type : existing.type;
   const description =
@@ -101,7 +101,7 @@ export async function DELETE(_request: Request, ctx: Ctx) {
     .prepare("DELETE FROM recurring_rules WHERE id = ? AND user_id = ?")
     .run(id, user.dataUserId);
   if (Number(result.changes) === 0) {
-    return NextResponse.json({ error: "Padrão não encontrado." }, { status: 404 });
+    return NextResponse.json({ error: "Conta recorrente não encontrada." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }

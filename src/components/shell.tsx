@@ -382,7 +382,7 @@ export function Shell({
                       active ? "text-brand-800" : "text-slate-500"
                     )}
                   >
-                    {item.label}
+                    {item.shortLabel ?? item.label}
                   </span>
                 </Link>
               );
@@ -408,7 +408,7 @@ export function Shell({
                       "drop-shadow-[0_0_6px_rgba(86,196,200,0.95)]"
                   )}
                 />
-                <span>{item.label}</span>
+                <span>{item.shortLabel ?? item.label}</span>
               </Link>
             );
           })}

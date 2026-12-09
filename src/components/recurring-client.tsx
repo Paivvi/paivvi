@@ -14,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal } from "@/components/ui";
-import { todayISO } from "@/lib/dates";
+import { monthLabelLong, todayISO } from "@/lib/dates";
 import { centsToInput, formatBRL, parseMoneyToCents } from "@/lib/money";
 import type {
   Account,
@@ -48,6 +48,21 @@ function emptyDraft(type: TxType): Draft {
   };
 }
 
+const MONTH_OPTIONS = [
+  { value: "01", label: "Janeiro" },
+  { value: "02", label: "Fevereiro" },
+  { value: "03", label: "Março" },
+  { value: "04", label: "Abril" },
+  { value: "05", label: "Maio" },
+  { value: "06", label: "Junho" },
+  { value: "07", label: "Julho" },
+  { value: "08", label: "Agosto" },
+  { value: "09", label: "Setembro" },
+  { value: "10", label: "Outubro" },
+  { value: "11", label: "Novembro" },
+  { value: "12", label: "Dezembro" },
+];
+
 export function RecurringClient({
   rules,
   categories,
@@ -66,10 +81,18 @@ export function RecurringClient({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
+  const [launchOpen, setLaunchOpen] = useState(false);
+  const [launchMonth, setLaunchMonth] = useState(todayISO().slice(0, 7));
+  const [launchError, setLaunchError] = useState<string | null>(null);
   const [launchResult, setLaunchResult] = useState<string | null>(null);
 
   const income = rules.filter((rule) => rule.type === "receita");
   const expenses = rules.filter((rule) => rule.type === "despesa");
+  const activeRules = rules.filter((rule) => rule.active === 1);
+  const launchYear = launchMonth.slice(0, 4);
+  const launchMonthNumber = launchMonth.slice(5, 7);
+  const baseYear = Number(todayISO().slice(0, 4));
+  const launchYears = [baseYear - 1, baseYear, baseYear + 1, baseYear + 2].map(String);
 
   function openNew(type: TxType) {
     setEditing(null);
@@ -138,7 +161,7 @@ export function RecurringClient({
   }
 
   async function remove(rule: RecurringRule) {
-    if (!window.confirm(`Excluir o padrão "${rule.description}"?`)) return;
+    if (!window.confirm(`Excluir a conta recorrente "${rule.description}"?`)) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/recurring/${rule.id}`, { method: "DELETE" });
@@ -162,14 +185,21 @@ export function RecurringClient({
     }
   }
 
-  async function launchThisMonth() {
+  function openLaunch() {
+    setLaunchMonth(todayISO().slice(0, 7));
+    setLaunchError(null);
+    setLaunchOpen(true);
+  }
+
+  async function launchSelectedMonth() {
     setLaunching(true);
+    setLaunchError(null);
     setLaunchResult(null);
     try {
       const res = await fetch("/api/recurring/launch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month: todayISO().slice(0, 7) }),
+        body: JSON.stringify({ month: launchMonth }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -177,17 +207,18 @@ export function RecurringClient({
         skipped?: number;
       };
       if (!res.ok) {
-        setLaunchResult(data.error ?? "Não foi possível lançar.");
+        setLaunchError(data.error ?? "Não foi possível lançar.");
         return;
       }
+      setLaunchOpen(false);
       setLaunchResult(
-        `${data.created ?? 0} lançamento(s) previsto(s) criado(s)${
-          data.skipped ? ` · ${data.skipped} já existiam` : ""
+        `${data.created ?? 0} lançamento(s) previsto(s) criado(s) em ${monthLabelLong(launchMonth)}${
+          data.skipped ? ` · ${data.skipped} já existiam e foram ignorados` : ""
         }.`
       );
       router.refresh();
     } catch {
-      setLaunchResult("Falha de conexão. Tente novamente.");
+      setLaunchError("Falha de conexão. Tente novamente.");
     } finally {
       setLaunching(false);
     }
@@ -267,22 +298,24 @@ export function RecurringClient({
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">
             Planejamento
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Padrões</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            Contas Recorrentes
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Despesas e receitas que se repetem todo mês.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={launchThisMonth} disabled={launching}>
+          <Button variant="secondary" onClick={openLaunch} disabled={launching}>
             {launching ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <CalendarClock className="h-4 w-4" />
             )}
-            Lançar padrões do mês
+            Lançar contas recorrentes
           </Button>
           <Button onClick={() => openNew("despesa")}>
-            <Plus className="h-4 w-4" /> Novo padrão
+            <Plus className="h-4 w-4" /> Nova recorrência
           </Button>
         </div>
       </div>
@@ -297,21 +330,21 @@ export function RecurringClient({
         <Card>
           <EmptyState
             icon={<Repeat2 className="h-10 w-10" />}
-            title="Nenhum padrão cadastrado"
-            description="Cadastre contas fixas como aluguel, internet, salário ou assinaturas. Ao lançar o mês, eles entram como previsto para você confirmar."
+            title="Nenhuma conta recorrente cadastrada"
+            description="Cadastre contas fixas como aluguel, internet, salário ou assinaturas. Ao lançar o mês, elas entram como previsto para você confirmar."
           />
         </Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="overflow-hidden">
             <CardHeader
-              title="Receitas padrão"
+              title="Receitas recorrentes"
               subtitle={`${income.length} recorrente${income.length === 1 ? "" : "s"}`}
               action={<Badge tone="brand">{income.length}</Badge>}
             />
             {income.length === 0 ? (
               <p className="px-5 py-6 text-center text-xs text-slate-500">
-                Nenhuma receita padrão.
+                Nenhuma receita recorrente.
               </p>
             ) : (
               <ul className="divide-y divide-slate-100">{income.map(renderRule)}</ul>
@@ -319,13 +352,13 @@ export function RecurringClient({
           </Card>
           <Card className="overflow-hidden">
             <CardHeader
-              title="Despesas padrão"
+              title="Despesas recorrentes"
               subtitle={`${expenses.length} recorrente${expenses.length === 1 ? "" : "s"}`}
               action={<Badge tone="amber">{expenses.length}</Badge>}
             />
             {expenses.length === 0 ? (
               <p className="px-5 py-6 text-center text-xs text-slate-500">
-                Nenhuma despesa padrão.
+                Nenhuma despesa recorrente.
               </p>
             ) : (
               <ul className="divide-y divide-slate-100">{expenses.map(renderRule)}</ul>
@@ -339,7 +372,7 @@ export function RecurringClient({
         onClose={() => {
           if (!busy) setOpen(false);
         }}
-        title={editing ? "Editar padrão" : "Novo padrão"}
+        title={editing ? "Editar conta recorrente" : "Nova conta recorrente"}
         description="O lançamento entra como previsto; você confirma quando pagar ou receber."
       >
         <div className="space-y-3">
@@ -470,7 +503,7 @@ export function RecurringClient({
               }
               className="h-4 w-4 rounded border-slate-300 text-brand-600"
             />
-            Ativo (aparece ao lançar o mês)
+            Ativa (aparece ao lançar o mês)
           </label>
 
           {error ? (
@@ -485,7 +518,98 @@ export function RecurringClient({
             </Button>
             <Button onClick={save} disabled={busy}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              Salvar padrão
+              Salvar conta recorrente
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={launchOpen}
+        onClose={() => {
+          if (!launching) setLaunchOpen(false);
+        }}
+        title="Lançar contas recorrentes"
+        description="Escolha o mês e confirme. As contas entram como previsto para você conferir depois."
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Mês">
+              <select
+                className="select"
+                value={launchMonthNumber}
+                onChange={(event) =>
+                  setLaunchMonth(`${launchYear}-${event.target.value}`)
+                }
+              >
+                {MONTH_OPTIONS.map((month) => (
+                  <option key={month.value} value={month.value}>
+                    {month.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Ano">
+              <select
+                className="select"
+                value={launchYear}
+                onChange={(event) =>
+                  setLaunchMonth(`${event.target.value}-${launchMonthNumber}`)
+                }
+              >
+                {launchYears.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+
+          <div className="rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5 text-xs leading-relaxed text-brand-900">
+            <p>
+              Serão lançadas{" "}
+              <strong>
+                {activeRules.length} conta{activeRules.length === 1 ? "" : "s"} ativa
+                {activeRules.length === 1 ? "" : "s"}
+              </strong>{" "}
+              em <strong>{monthLabelLong(launchMonth)}</strong>, como previsto.
+            </p>
+            <p className="mt-1">
+              Contas já lançadas nesse mês serão ignoradas, sem duplicar.
+            </p>
+          </div>
+
+          {activeRules.length === 0 ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              Nenhuma conta recorrente está ativa. Ative pelo menos uma antes de lançar.
+            </div>
+          ) : null}
+
+          {launchError ? (
+            <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+              {launchError}
+            </div>
+          ) : null}
+
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setLaunchOpen(false)}
+              disabled={launching}
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={launchSelectedMonth}
+              disabled={launching || activeRules.length === 0}
+            >
+              {launching ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CalendarClock className="h-4 w-4" />
+              )}
+              Confirmar lançamento
             </Button>
           </div>
         </div>

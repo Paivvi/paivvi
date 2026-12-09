@@ -6,7 +6,7 @@ import { RecurringClient } from "@/components/recurring-client";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Padrões",
+  title: "Contas Recorrentes",
 };
 
 export default async function RecurringPage() {
