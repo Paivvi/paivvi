@@ -322,7 +322,7 @@ export function AccountsClient({
           <p className="mt-1 text-sm text-slate-500">
             {formatBRL(total)} em {mainBalances.length} conta{mainBalances.length === 1 ? "" : "s"}
             {benefitBalances.length > 0
-              ? ` · ${benefitBalances.length} benefício${benefitBalances.length === 1 ? "" : "s"} à parte`
+              ? ` · ${benefitBalances.length} conta${benefitBalances.length === 1 ? "" : "s"} à parte`
               : ""}
           </p>
         </div>
@@ -338,9 +338,9 @@ export function AccountsClient({
       {benefitBalances.length > 0 ? (
         <div className="space-y-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-800">Benefícios (VA/VR)</h2>
+            <h2 className="text-sm font-semibold text-slate-800">Fora do saldo geral</h2>
             <p className="text-[11px] text-slate-500">
-              Estes saldos ficam separados e não entram no saldo geral.
+              Benefícios VA/VR e contas que você deixou fora do saldo principal.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
