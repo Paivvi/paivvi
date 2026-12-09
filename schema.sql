@@ -144,9 +144,14 @@ CREATE TABLE IF NOT EXISTS transactions (
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS invoice_month TEXT;
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS due_date TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_ext ON transactions(user_id, external_id) WHERE external_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions(user_id, date);
+CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions(user_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_tx_user_date_created ON transactions(user_id, date DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_tx_user_cat ON transactions(user_id, category_id);
 CREATE INDEX IF NOT EXISTS idx_tx_user_invoice ON transactions(user_id, method_id, invoice_month);
+CREATE INDEX IF NOT EXISTS idx_tx_user_status_date ON transactions(user_id, status, date);
+CREATE INDEX IF NOT EXISTS idx_tx_user_type_status_date ON transactions(user_id, type, status, date);
+CREATE INDEX IF NOT EXISTS idx_tx_user_account ON transactions(user_id, account_id);
+CREATE INDEX IF NOT EXISTS idx_tx_user_method_date ON transactions(user_id, method_id, date);
 
 CREATE TABLE IF NOT EXISTS recurring_rules (
   id TEXT PRIMARY KEY,
@@ -164,6 +169,7 @@ CREATE TABLE IF NOT EXISTS recurring_rules (
   created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_rec_ext ON recurring_rules(user_id, external_id) WHERE external_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_rec_user_active ON recurring_rules(user_id, active, frequency);
 
 CREATE TABLE IF NOT EXISTS inbox (
   id TEXT PRIMARY KEY,

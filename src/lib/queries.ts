@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import { getDb } from "./db";
+import { CACHE_TAGS } from "./cache";
 import { cardInvoiceFor } from "./cards";
 import {
   addMonths,
@@ -56,7 +58,7 @@ function mapTransaction(row: Row): TransactionView {
   };
 }
 
-export async function getLookups(
+async function loadLookups(
   userId: string,
   includeArchived = false
 ): Promise<{
@@ -90,7 +92,12 @@ export async function getLookups(
   };
 }
 
-export async function getBalances(
+export const getLookups = unstable_cache(loadLookups, ["lookups"], {
+  revalidate: 60 * 60,
+  tags: [CACHE_TAGS.lookups],
+});
+
+async function loadBalances(
   userId: string
 ): Promise<Array<{ account: Account; balance: number }>> {
   const rows = await getDb()
@@ -114,7 +121,12 @@ export async function getBalances(
   return rows.map((row) => ({ account: { ...row }, balance: Number(row.balance) }));
 }
 
-export async function getMonthOptions(userId: string): Promise<string[]> {
+export const getBalances = unstable_cache(loadBalances, ["balances"], {
+  revalidate: 60,
+  tags: [CACHE_TAGS.transactions, CACHE_TAGS.accounts],
+});
+
+async function loadMonthOptions(userId: string): Promise<string[]> {
   const rows = await getDb()
     .prepare(
       `SELECT DISTINCT substr(date, 1, 7) AS month
@@ -128,6 +140,11 @@ export async function getMonthOptions(userId: string): Promise<string[]> {
   return months;
 }
 
+export const getMonthOptions = unstable_cache(loadMonthOptions, ["months"], {
+  revalidate: 60,
+  tags: [CACHE_TAGS.transactions],
+});
+
 export async function getDueToday(userId: string): Promise<DueToday> {
   const row = await getDb()
     .prepare(
@@ -139,7 +156,43 @@ export async function getDueToday(userId: string): Promise<DueToday> {
   return { count: Number(row?.count ?? 0), total: Number(row?.total ?? 0) };
 }
 
-export async function getCardOverview(
+async function loadShellData(
+  userId: string
+): Promise<{ pendingInbox: number; dueToday: DueToday }> {
+  const today = todayISO();
+  const row = await getDb()
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*)::int FROM inbox
+          WHERE user_id = ? AND status = 'pendente') AS pending_inbox,
+         (SELECT COUNT(*)::int FROM transactions
+          WHERE user_id = ? AND type = 'despesa' AND status = 'previsto' AND date = ?) AS due_count,
+         (SELECT COALESCE(SUM(amount_cents), 0) FROM transactions
+          WHERE user_id = ? AND type = 'despesa' AND status = 'previsto' AND date = ?) AS due_total`
+    )
+    .get<{ pending_inbox: number; due_count: number; due_total: number }>(
+      userId,
+      userId,
+      today,
+      userId,
+      today
+    );
+
+  return {
+    pendingInbox: Number(row?.pending_inbox ?? 0),
+    dueToday: {
+      count: Number(row?.due_count ?? 0),
+      total: Number(row?.due_total ?? 0),
+    },
+  };
+}
+
+export const getShellData = unstable_cache(loadShellData, ["shell"], {
+  revalidate: 30,
+  tags: [CACHE_TAGS.transactions, CACHE_TAGS.inbox],
+});
+
+async function loadCardOverview(
   userId: string,
   month: string
 ): Promise<CardOverview> {
@@ -214,6 +267,11 @@ export async function getCardOverview(
   };
 }
 
+export const getCardOverview = unstable_cache(loadCardOverview, ["cards"], {
+  revalidate: 60,
+  tags: [CACHE_TAGS.transactions, CACHE_TAGS.cards, CACHE_TAGS.lookups],
+});
+
 export async function getTransactions(userId: string, limit = 4000): Promise<TransactionView[]> {
   const rows = await getDb()
     .prepare(
@@ -231,29 +289,17 @@ export async function getTransactions(userId: string, limit = 4000): Promise<Tra
   return rows.map(mapTransaction);
 }
 
-export async function getTransactionsCompact(
-  userId: string,
+function mapCompactRows(
+  rows: Row[],
   lookups: {
     categories: Category[];
     accounts: Account[];
     methods: PaymentMethod[];
-  },
-  limit = 4000
-): Promise<CompactTransaction[]> {
+  }
+): CompactTransaction[] {
   const categoryIndex = new Map(lookups.categories.map((item, index) => [item.id, index]));
   const accountIndex = new Map(lookups.accounts.map((item, index) => [item.id, index]));
   const methodIndex = new Map(lookups.methods.map((item, index) => [item.id, index]));
-
-  const rows = await getDb()
-    .prepare(
-      `SELECT id, type, date, amount_cents, description, category_id, account_id,
-              method_id, status, notes
-       FROM transactions
-       WHERE user_id = ?
-       ORDER BY date DESC, created_at DESC
-       LIMIT ?`
-    )
-    .all<Row>(userId, limit);
 
   return rows.map((row) => {
     const categoryId = row.category_id ? String(row.category_id) : null;
@@ -272,6 +318,65 @@ export async function getTransactionsCompact(
       row.notes ? String(row.notes) : null,
     ];
   });
+}
+
+async function loadCompactRows(userId: string, limit: number): Promise<Row[]> {
+  return getDb()
+    .prepare(
+      `SELECT id, type, date, amount_cents, description, category_id, account_id,
+              method_id, status, notes
+       FROM transactions
+       WHERE user_id = ?
+       ORDER BY date DESC, created_at DESC
+       LIMIT ?`
+    )
+    .all<Row>(userId, limit);
+}
+
+const getCompactRows = unstable_cache(loadCompactRows, ["transactions-compact"], {
+  revalidate: 30,
+  tags: [CACHE_TAGS.transactions],
+});
+
+export async function getTransactionsCompact(
+  userId: string,
+  lookups: {
+    categories: Category[];
+    accounts: Account[];
+    methods: PaymentMethod[];
+  },
+  limit = 4000
+): Promise<CompactTransaction[]> {
+  return mapCompactRows(await getCompactRows(userId, limit), lookups);
+}
+
+/**
+ * Carrega tudo que a página de lançamentos precisa em um único lote:
+ * lookups (3 consultas em paralelo), transações e meses. As consultas de
+ * lookups e transações vêm do cache de dados do Next quando possível.
+ */
+export async function getTransactionsPageData(
+  userId: string,
+  limit = 4000
+): Promise<{
+  lookups: {
+    categories: Category[];
+    accounts: Account[];
+    methods: PaymentMethod[];
+  };
+  transactions: CompactTransaction[];
+  months: string[];
+}> {
+  const [lookups, rows, months] = await Promise.all([
+    getLookups(userId, true),
+    getCompactRows(userId, limit),
+    getMonthOptions(userId),
+  ]);
+  return {
+    lookups,
+    transactions: mapCompactRows(rows, lookups),
+    months,
+  };
 }
 
 export async function getPendingInbox(userId: string): Promise<InboxItem[]> {
@@ -293,7 +398,7 @@ export async function getPendingInboxCount(userId: string): Promise<number> {
   return row?.total ?? 0;
 }
 
-export async function getDashboard(
+async function loadDashboard(
   userId: string,
   periodKey = "mes",
   customFrom?: string,
@@ -332,14 +437,109 @@ export async function getDashboard(
     label = "Últimos 12 meses";
   }
 
-  const totalsRows = await db
-    .prepare(
-      `SELECT type, status, SUM(amount_cents) AS total
-       FROM transactions
-       WHERE user_id = ? AND date >= ? AND date <= ?
-       GROUP BY type, status`
-    )
-    .all<{ type: TxType; status: string; total: number }>(userId, from, to);
+  const horizon = addMonths(nowMonth, 3);
+  const chartMonths =
+    key === "ano"
+      ? Array.from({ length: 12 }, (_, i) => `${yearOf(today)}-${String(i + 1).padStart(2, "0")}`)
+      : lastMonths(12, nowMonth);
+  const chartFrom = monthStart(chartMonths[0]);
+  const chartTo = monthEnd(chartMonths[chartMonths.length - 1]);
+
+  // Todas as consultas são independentes. Disparar em paralelo reduz a
+  // navegação de ~9 idas ao banco para ~2 lotes (o pool tem 5 conexões).
+  const [
+    totalsRows,
+    previstoRows,
+    monthlyRows,
+    categoryRows,
+    methodRows,
+    balances,
+    recentRows,
+    upcomingRows,
+    pending,
+    months,
+  ] = await Promise.all([
+    db
+      .prepare(
+        `SELECT type, status, SUM(amount_cents) AS total
+         FROM transactions
+         WHERE user_id = ? AND date >= ? AND date <= ?
+         GROUP BY type, status`
+      )
+      .all<{ type: TxType; status: string; total: number }>(userId, from, to),
+    db
+      .prepare(
+        `SELECT type, SUM(amount_cents) AS total
+         FROM transactions
+         WHERE user_id = ? AND status = 'previsto' AND date >= ? AND date <= ?
+         GROUP BY type`
+      )
+      .all<{ type: TxType; total: number }>(userId, today, monthEnd(horizon)),
+    db
+      .prepare(
+        `SELECT substr(date, 1, 7) AS month, type, SUM(amount_cents) AS total
+         FROM transactions
+         WHERE user_id = ? AND status = 'confirmado' AND date >= ? AND date <= ?
+         GROUP BY month, type`
+      )
+      .all<{ month: string; type: TxType; total: number }>(userId, chartFrom, chartTo),
+    db
+      .prepare(
+        `SELECT COALESCE(c.id, 'sem') AS id, COALESCE(c.name, 'Sem categoria') AS name,
+                COALESCE(c.color, '#94a3b8') AS color, SUM(t.amount_cents) AS total
+         FROM transactions t
+         LEFT JOIN categories c ON c.id = t.category_id
+         WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
+           AND t.date >= ? AND t.date <= ?
+         GROUP BY c.id, c.name, c.color
+         ORDER BY total DESC`
+      )
+      .all<{ id: string; name: string; color: string; total: number }>(userId, from, to),
+    db
+      .prepare(
+        `SELECT COALESCE(m.name, a.name, 'Sem forma') AS name, SUM(t.amount_cents) AS total
+         FROM transactions t
+         LEFT JOIN payment_methods m ON m.id = t.method_id
+         LEFT JOIN accounts a ON a.id = t.account_id
+         WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
+           AND t.date >= ? AND t.date <= ?
+         GROUP BY COALESCE(m.name, a.name, 'Sem forma')
+         ORDER BY total DESC
+         LIMIT 10`
+      )
+      .all<{ name: string; total: number }>(userId, from, to),
+    getBalances(userId),
+    db
+      .prepare(
+        `SELECT t.*, c.name AS category_name, c.color AS category_color,
+                a.name AS account_name, m.name AS method_name
+         FROM transactions t
+         LEFT JOIN categories c ON c.id = t.category_id
+         LEFT JOIN accounts a ON a.id = t.account_id
+         LEFT JOIN payment_methods m ON m.id = t.method_id
+         WHERE t.user_id = ? AND t.status = 'confirmado' AND t.date <= ?
+         ORDER BY t.date DESC, t.created_at DESC
+         LIMIT 8`
+      )
+      .all<Row>(userId, today),
+    db
+      .prepare(
+        `SELECT t.*, c.name AS category_name, c.color AS category_color,
+                a.name AS account_name, m.name AS method_name
+         FROM transactions t
+         LEFT JOIN categories c ON c.id = t.category_id
+         LEFT JOIN accounts a ON a.id = t.account_id
+         LEFT JOIN payment_methods m ON m.id = t.method_id
+         WHERE t.user_id = ? AND t.status = 'previsto' AND t.date >= ?
+         ORDER BY t.date ASC
+         LIMIT 8`
+      )
+      .all<Row>(userId, today),
+    db
+      .prepare("SELECT COUNT(*) AS total FROM inbox WHERE user_id = ? AND status = 'pendente'")
+      .get<{ total: number }>(userId),
+    getMonthOptions(userId),
+  ]);
 
   let receitas = 0;
   let despesas = 0;
@@ -349,39 +549,12 @@ export async function getDashboard(
     if (r.type === "despesa") despesas += Number(r.total);
   }
 
-  const horizon = addMonths(nowMonth, 3);
-  const previstoRows = await db
-    .prepare(
-      `SELECT type, SUM(amount_cents) AS total
-       FROM transactions
-       WHERE user_id = ? AND status = 'previsto' AND date >= ? AND date <= ?
-       GROUP BY type`
-    )
-    .all<{ type: TxType; total: number }>(userId, today, monthEnd(horizon));
   let previstoReceitas = 0;
   let previstoDespesas = 0;
   for (const r of previstoRows) {
     if (r.type === "receita") previstoReceitas += Number(r.total);
     if (r.type === "despesa") previstoDespesas += Number(r.total);
   }
-
-  const chartMonths =
-    key === "ano"
-      ? Array.from({ length: 12 }, (_, i) => `${yearOf(today)}-${String(i + 1).padStart(2, "0")}`)
-      : lastMonths(12, nowMonth);
-
-  const monthlyRows = await db
-    .prepare(
-      `SELECT substr(date, 1, 7) AS month, type, SUM(amount_cents) AS total
-       FROM transactions
-       WHERE user_id = ? AND status = 'confirmado' AND date >= ? AND date <= ?
-       GROUP BY month, type`
-    )
-    .all<{ month: string; type: TxType; total: number }>(
-      userId,
-      monthStart(chartMonths[0]),
-      monthEnd(chartMonths[chartMonths.length - 1])
-    );
 
   const monthlyMap = new Map<string, { receitas: number; despesas: number }>();
   for (const m of chartMonths) monthlyMap.set(m, { receitas: 0, despesas: 0 });
@@ -402,69 +575,9 @@ export async function getDashboard(
     };
   });
 
-  const categoryRows = await db
-    .prepare(
-      `SELECT COALESCE(c.id, 'sem') AS id, COALESCE(c.name, 'Sem categoria') AS name,
-              COALESCE(c.color, '#94a3b8') AS color, SUM(t.amount_cents) AS total
-       FROM transactions t
-       LEFT JOIN categories c ON c.id = t.category_id
-       WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
-         AND t.date >= ? AND t.date <= ?
-       GROUP BY c.id, c.name, c.color
-       ORDER BY total DESC`
-    )
-    .all<{ id: string; name: string; color: string; total: number }>(userId, from, to);
-
-  const methodRows = await db
-    .prepare(
-      `SELECT COALESCE(m.name, a.name, 'Sem forma') AS name, SUM(t.amount_cents) AS total
-       FROM transactions t
-       LEFT JOIN payment_methods m ON m.id = t.method_id
-       LEFT JOIN accounts a ON a.id = t.account_id
-       WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
-         AND t.date >= ? AND t.date <= ?
-       GROUP BY COALESCE(m.name, a.name, 'Sem forma')
-       ORDER BY total DESC
-       LIMIT 10`
-    )
-    .all<{ name: string; total: number }>(userId, from, to);
-
-  const balances = await getBalances(userId);
   const totalBalance = balances
     .filter((item) => item.account.include_in_total !== 0)
     .reduce((acc, item) => acc + item.balance, 0);
-
-  const recentRows = await db
-    .prepare(
-      `SELECT t.*, c.name AS category_name, c.color AS category_color,
-              a.name AS account_name, m.name AS method_name
-       FROM transactions t
-       LEFT JOIN categories c ON c.id = t.category_id
-       LEFT JOIN accounts a ON a.id = t.account_id
-       LEFT JOIN payment_methods m ON m.id = t.method_id
-       WHERE t.user_id = ? AND t.status = 'confirmado' AND t.date <= ?
-       ORDER BY t.date DESC, t.created_at DESC
-       LIMIT 8`
-    )
-    .all<Row>(userId, today);
-
-  const upcomingRows = await db
-    .prepare(
-      `SELECT t.*, c.name AS category_name, c.color AS category_color,
-              a.name AS account_name, m.name AS method_name
-       FROM transactions t
-       LEFT JOIN categories c ON c.id = t.category_id
-       LEFT JOIN accounts a ON a.id = t.account_id
-       LEFT JOIN payment_methods m ON m.id = t.method_id
-       WHERE t.user_id = ? AND t.status = 'previsto' AND t.date >= ?
-       ORDER BY t.date ASC
-       LIMIT 8`
-    )
-    .all<Row>(userId, today);
-
-  const pending = await db
-    .prepare("SELECT COUNT(*) AS total FROM inbox WHERE user_id = ? AND status = 'pendente'")
-    .get<{ total: number }>(userId);
 
   return {
     period: { from, to, label, key },
@@ -488,11 +601,21 @@ export async function getDashboard(
     upcoming: upcomingRows.map(mapTransaction),
     recent: recentRows.map(mapTransaction),
     pendingInbox: Number(pending?.total ?? 0),
-    months: await getMonthOptions(userId),
+    months,
   };
 }
 
-export async function getRecurringRules(userId: string): Promise<RecurringRule[]> {
+export const getDashboard = unstable_cache(loadDashboard, ["dashboard"], {
+  revalidate: 30,
+  tags: [
+    CACHE_TAGS.transactions,
+    CACHE_TAGS.lookups,
+    CACHE_TAGS.accounts,
+    CACHE_TAGS.inbox,
+  ],
+});
+
+async function loadRecurringRules(userId: string): Promise<RecurringRule[]> {
   const rows = await getDb()
     .prepare(
       `SELECT * FROM recurring_rules WHERE user_id = ? ORDER BY active DESC, type ASC, description ASC`
@@ -500,4 +623,9 @@ export async function getRecurringRules(userId: string): Promise<RecurringRule[]
     .all<RecurringRule>(userId);
   return rows.map((row) => ({ ...row }));
 }
+
+export const getRecurringRules = unstable_cache(loadRecurringRules, ["recurring"], {
+  revalidate: 60,
+  tags: [CACHE_TAGS.recurring, CACHE_TAGS.lookups],
+});
 

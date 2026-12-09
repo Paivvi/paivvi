@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { PALETTE } from "@/lib/defaults";
 
@@ -37,5 +38,6 @@ export async function POST(request: Request) {
       color,
       Number(maxRow?.max ?? -1) + 1
     );
+  revalidateData(CACHE_TAGS.lookups);
   return NextResponse.json({ ok: true, id });
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getTransactions } from "@/lib/queries";
 import { insertTransaction, normalizeTxInput } from "@/lib/tx";
 
@@ -20,5 +21,6 @@ export async function POST(request: Request) {
   if (!normalized.ok) return NextResponse.json({ error: normalized.error }, { status: 400 });
 
   const id = await insertTransaction(user.dataUserId, normalized.value);
+  revalidateData(CACHE_TAGS.transactions, CACHE_TAGS.cards);
   return NextResponse.json({ ok: true, id });
 }

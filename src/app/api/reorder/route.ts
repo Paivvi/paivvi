@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 
 const TABLES = {
@@ -42,5 +43,11 @@ export async function POST(request: Request) {
     order += 1;
   }
 
+  revalidateData(
+    CACHE_TAGS.lookups,
+    CACHE_TAGS.accounts,
+    CACHE_TAGS.cards,
+    CACHE_TAGS.recurring
+  );
   return NextResponse.json({ ok: true });
 }

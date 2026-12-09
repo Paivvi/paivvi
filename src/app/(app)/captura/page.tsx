@@ -11,8 +11,10 @@ export const metadata: Metadata = {
 
 export default async function CapturePage() {
   const user = await requireUser();
-  const { categories, accounts, methods } = await getLookups(user.dataUserId);
-  const inbox = await getPendingInbox(user.dataUserId);
+  const [{ categories, accounts, methods }, inbox] = await Promise.all([
+    getLookups(user.dataUserId),
+    getPendingInbox(user.dataUserId),
+  ]);
 
   return (
     <CaptureClient

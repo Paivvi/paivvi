@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 
 export async function POST(request: Request) {
@@ -39,5 +40,6 @@ export async function POST(request: Request) {
       Number(maxRow?.max ?? -1) + 1
     );
 
+  revalidateData(CACHE_TAGS.lookups, CACHE_TAGS.cards);
   return NextResponse.json({ ok: true, id });
 }

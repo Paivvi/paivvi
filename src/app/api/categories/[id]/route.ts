@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -25,6 +26,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   await db
     .prepare("UPDATE categories SET name = ?, color = ? WHERE id = ? AND user_id = ?")
     .run(name, color, id, user.dataUserId);
+  revalidateData(CACHE_TAGS.lookups);
   return NextResponse.json({ ok: true });
 }
 
@@ -40,5 +42,6 @@ export async function DELETE(_request: Request, ctx: Ctx) {
   if (Number(result.changes) === 0) {
     return NextResponse.json({ error: "Categoria não encontrada." }, { status: 404 });
   }
+  revalidateData(CACHE_TAGS.lookups);
   return NextResponse.json({ ok: true });
 }

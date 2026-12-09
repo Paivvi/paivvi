@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, userByCaptureToken } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { getPendingInbox } from "@/lib/queries";
 import { parseCapture } from "@/lib/parse-capture";
@@ -49,5 +50,6 @@ export async function POST(request: Request) {
     )
     .run(id, user.dataUserId, parsed.raw_text, parsed.amount_cents, parsed.type, parsed.date);
 
+  revalidateData(CACHE_TAGS.inbox);
   return NextResponse.json({ ok: true, id, parsed });
 }

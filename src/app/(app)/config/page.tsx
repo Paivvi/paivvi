@@ -22,7 +22,7 @@ export default async function SettingsPage() {
   const captureUrl = `${proto}://${host}/api/inbox?token=${user.capture_token}`;
 
   const db = getDb();
-  const [txCount, catCount, accCount] = await Promise.all([
+  const [txCount, catCount, accCount, family] = await Promise.all([
     db
       .prepare("SELECT COUNT(*) AS total FROM transactions WHERE user_id = ?")
       .get<{ total: number }>(user.dataUserId),
@@ -32,13 +32,13 @@ export default async function SettingsPage() {
     db
       .prepare("SELECT COUNT(*) AS total FROM accounts WHERE user_id = ? AND archived = 0")
       .get<{ total: number }>(user.dataUserId),
+    getFamilyOverview(user),
   ]);
   const counts = {
     transactions: Number(txCount?.total ?? 0),
     categories: Number(catCount?.total ?? 0),
     accounts: Number(accCount?.total ?? 0),
   };
-  const family = await getFamilyOverview(user);
 
   return (
     <SettingsClient

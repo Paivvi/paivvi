@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
@@ -47,7 +48,7 @@ function toSessionUser(row: User): SessionUser {
   };
 }
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
+async function loadCurrentUser(): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(COOKIE)?.value;
   if (!token) return null;
@@ -77,8 +78,22 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   return row ? toSessionUser(row) : null;
 }
 
+/**
+ * Versão sem memoização: usada nas rotas de API, onde não há renderização de
+ * Server Components e cada chamada deve validar a sessão de novo.
+ */
+export async function getCurrentUser(): Promise<SessionUser | null> {
+  return loadCurrentUser();
+}
+
+/**
+ * Dentro de uma mesma requisição, layout e página podem chamar `requireUser`.
+ * O `cache` do React garante uma única consulta de sessão por requisição.
+ */
+const getRequestUser = cache(loadCurrentUser);
+
 export async function requireUser(): Promise<SessionUser> {
-  const user = await getCurrentUser();
+  const user = await getRequestUser();
   if (!user) redirect("/login");
   return user;
 }

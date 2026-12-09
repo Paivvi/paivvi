@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { addMonths, monthEnd, monthStart } from "@/lib/dates";
 import { cardInvoiceFor } from "@/lib/cards";
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
         "DELETE FROM card_payments WHERE user_id = ? AND method_id = ? AND month = ?"
       )
       .run(user.dataUserId, methodId, month);
+    revalidateData(CACHE_TAGS.transactions, CACHE_TAGS.cards);
     return NextResponse.json({ ok: true, confirmed: 0 });
   }
 
@@ -79,5 +81,6 @@ export async function POST(request: Request) {
       .run(user.dataUserId, methodId, invoiceIds);
   }
 
+  revalidateData(CACHE_TAGS.transactions, CACHE_TAGS.cards);
   return NextResponse.json({ ok: true, confirmed: invoiceIds.length });
 }

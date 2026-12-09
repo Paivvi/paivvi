@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { parseMoneyToCents } from "@/lib/money";
 
@@ -59,6 +60,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
       user.dataUserId
     );
 
+  revalidateData(CACHE_TAGS.lookups, CACHE_TAGS.accounts);
   return NextResponse.json({ ok: true });
 }
 
@@ -74,5 +76,6 @@ export async function DELETE(_request: Request, ctx: Ctx) {
   if (Number(result.changes) === 0) {
     return NextResponse.json({ error: "Conta não encontrada." }, { status: 404 });
   }
+  revalidateData(CACHE_TAGS.lookups, CACHE_TAGS.accounts);
   return NextResponse.json({ ok: true });
 }

@@ -4,6 +4,8 @@ out/
 data/
 *.log
 .env
+# Fontes originais da marca; os assets usados ficam em public/brand
+public/logotipo/
 .env.local
 .DS_Store
 next-env.d.ts

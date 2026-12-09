@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { insertTransaction, normalizeTxInput } from "@/lib/tx";
 import type { InboxItem } from "@/lib/types";
@@ -25,6 +26,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     await db
       .prepare("UPDATE inbox SET status = ? WHERE id = ? AND user_id = ?")
       .run(action === "discard" ? "descartado" : "aceito", id, user.dataUserId);
+    revalidateData(CACHE_TAGS.inbox);
     return NextResponse.json({ ok: true });
   }
 
@@ -56,5 +58,6 @@ export async function PATCH(request: Request, ctx: Ctx) {
 
   const txId = await insertTransaction(user.dataUserId, normalized.value);
   await db.prepare("UPDATE inbox SET status = 'aceito' WHERE id = ? AND user_id = ?").run(id, user.dataUserId);
+  revalidateData(CACHE_TAGS.inbox, CACHE_TAGS.transactions, CACHE_TAGS.cards);
   return NextResponse.json({ ok: true, id: txId });
 }

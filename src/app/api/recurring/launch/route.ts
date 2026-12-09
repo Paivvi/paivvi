@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { monthEnd } from "@/lib/dates";
 import { insertTransaction, normalizeTxInput } from "@/lib/tx";
@@ -59,5 +60,8 @@ export async function POST(request: Request) {
     created += 1;
   }
 
+  if (created > 0) {
+    revalidateData(CACHE_TAGS.transactions, CACHE_TAGS.cards);
+  }
   return NextResponse.json({ ok: true, created, skipped });
 }
