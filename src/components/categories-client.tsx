@@ -1,26 +1,114 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Loader2, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Pencil,
+  Plus,
+  Sparkles,
+  Tags,
+  Trash2,
+} from "lucide-react";
 import { Button, Card, CardHeader, Field, Modal } from "@/components/ui";
 import { PALETTE } from "@/lib/defaults";
 import type { Category, TxType } from "@/lib/types";
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+function ColorPicker({
+  color,
+  onChange,
+  usedColors,
+  large = false,
+}: {
+  color: string;
+  onChange: (color: string) => void;
+  usedColors: string[];
+  large?: boolean;
+}) {
+  const size = large ? "h-7 w-7" : "h-6 w-6";
+  const paletteRest = PALETTE.filter((preset) => !usedColors.includes(preset));
+  const isCustom = !usedColors.includes(color) && !PALETTE.includes(color);
+
+  const swatch = (preset: string) => (
+    <button
+      key={preset}
+      type="button"
+      onClick={() => onChange(preset)}
+      aria-label={`Cor ${preset}`}
+      className={`${size} rounded-full transition ${
+        color === preset ? "ring-2 ring-slate-900 ring-offset-2" : "hover:scale-110"
+      }`}
+      style={{ backgroundColor: preset }}
+    />
+  );
+
+  return (
+    <div className="space-y-2">
+      {usedColors.length > 0 ? (
+        <div>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            Cores usadas
+          </span>
+          <div className="mt-1 flex flex-wrap gap-1.5">{usedColors.map(swatch)}</div>
+        </div>
+      ) : null}
+      <div>
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+          Paleta
+        </span>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          {paletteRest.map(swatch)}
+          <label
+            className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2 text-[10px] font-semibold transition ${
+              isCustom
+                ? "border-slate-900 text-slate-900 ring-2 ring-slate-900 ring-offset-1"
+                : "border-slate-200 text-slate-600 hover:border-slate-300"
+            }`}
+            title="Escolher outra cor"
+          >
+            <span
+              className="h-4 w-4 rounded-full border border-slate-200"
+              style={{ backgroundColor: color }}
+            />
+            Outra cor
+            <input
+              type="color"
+              value={color}
+              onChange={(event) => onChange(event.target.value)}
+              className="sr-only"
+            />
+          </label>
+        </div>
+      </div>
+      <p className="text-[10px] leading-relaxed text-slate-400">
+        A cor escolhida fica salva em “Cores usadas” para reaproveitar em outras categorias.
+      </p>
+    </div>
+  );
+}
 
 function CategorySection({
   type,
   title,
   subtitle,
   items,
+  usedColors,
+  onColorUsed,
 }: {
   type: TxType;
   title: string;
   subtitle: string;
   items: Category[];
+  usedColors: string[];
+  onColorUsed: (color: string) => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [color, setColor] = useState(type === "despesa" ? PALETTE[0] : PALETTE[9]);
+  const [color, setColor] = useState(PALETTE[0]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Category | null>(null);
@@ -43,6 +131,7 @@ function CategorySection({
         setError(data.error ?? "Não foi possível criar.");
         return;
       }
+      onColorUsed(color);
       setName("");
       router.refresh();
     } finally {
@@ -60,6 +149,7 @@ function CategorySection({
         body: JSON.stringify({ name: editName, color: editColor }),
       });
       if (res.ok) {
+        onColorUsed(editColor);
         setEditing(null);
         router.refresh();
       }
@@ -105,7 +195,11 @@ function CategorySection({
 
   return (
     <Card>
-      <CardHeader title={title} subtitle={subtitle} action={<span className="text-xs text-slate-500">{items.length}</span>} />
+      <CardHeader
+        title={title}
+        subtitle={subtitle}
+        action={<span className="text-xs text-slate-500">{items.length}</span>}
+      />
 
       <div className="space-y-3 p-5 pt-4">
         <div className="flex gap-2">
@@ -121,25 +215,17 @@ function CategorySection({
               }
             }}
           />
-          <Button onClick={add} disabled={saving || !name.trim()} size="icon" className="h-11 w-11 shrink-0">
+          <Button
+            onClick={add}
+            disabled={saving || !name.trim()}
+            size="icon"
+            className="h-11 w-11 shrink-0"
+          >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
           </Button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {PALETTE.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setColor(preset)}
-              aria-label={`Cor ${preset}`}
-              className={`h-6 w-6 rounded-full transition ${
-                color === preset ? "ring-2 ring-slate-900 ring-offset-2" : "hover:scale-110"
-              }`}
-              style={{ backgroundColor: preset }}
-            />
-          ))}
-        </div>
+        <ColorPicker color={color} onChange={setColor} usedColors={usedColors} />
 
         {error ? <p className="text-xs font-medium text-rose-600">{error}</p> : null}
 
@@ -177,7 +263,7 @@ function CategorySection({
                   onClick={() => {
                     setEditing(category);
                     setEditName(category.name);
-                    setEditColor(category.color ?? PALETTE[0]);
+                    setEditColor((category.color ?? PALETTE[0]).toLowerCase());
                   }}
                 >
                   <Pencil className="h-4 w-4" />
@@ -219,20 +305,12 @@ function CategorySection({
           </Field>
           <div>
             <span className="label">Cor</span>
-            <div className="flex flex-wrap gap-2">
-              {PALETTE.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setEditColor(preset)}
-                  aria-label={`Cor ${preset}`}
-                  className={`h-7 w-7 rounded-full transition ${
-                    editColor === preset ? "ring-2 ring-slate-900 ring-offset-2" : "hover:scale-110"
-                  }`}
-                  style={{ backgroundColor: preset }}
-                />
-              ))}
-            </div>
+            <ColorPicker
+              color={editColor}
+              onChange={setEditColor}
+              usedColors={usedColors}
+              large
+            />
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setEditing(null)}>
@@ -250,16 +328,104 @@ function CategorySection({
 }
 
 export function CategoriesClient({ categories }: { categories: Category[] }) {
+  const router = useRouter();
+  const [recentColors, setRecentColors] = useState<string[]>([]);
+  const [addingDefaults, setAddingDefaults] = useState(false);
+  const [defaultsMessage, setDefaultsMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("paivvi_recent_colors");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return;
+      setRecentColors(
+        parsed
+          .filter((item): item is string => typeof item === "string" && HEX_COLOR.test(item))
+          .map((item) => item.toLowerCase())
+          .slice(0, 36)
+      );
+    } catch {
+      // localStorage pode estar bloqueado; segue com a paleta fixa.
+    }
+  }, []);
+
+  function rememberColor(color: string) {
+    if (!HEX_COLOR.test(color)) return;
+    setRecentColors((current) => {
+      const normalized = color.toLowerCase();
+      const next = [
+        normalized,
+        ...current.filter((item) => item.toLowerCase() !== normalized),
+      ].slice(0, 36);
+      try {
+        window.localStorage.setItem("paivvi_recent_colors", JSON.stringify(next));
+      } catch {
+        // ignora
+      }
+      return next;
+    });
+  }
+
+  async function addDefaults() {
+    setAddingDefaults(true);
+    setDefaultsMessage(null);
+    try {
+      const res = await fetch("/api/categories/defaults", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { added?: number; error?: string };
+      if (!res.ok) {
+        setDefaultsMessage(data.error ?? "Não foi possível adicionar as categorias sugeridas.");
+        return;
+      }
+      const added = Number(data.added ?? 0);
+      setDefaultsMessage(
+        added > 0
+          ? `${added} categoria${added === 1 ? "" : "s"} adicionada${added === 1 ? "" : "s"}.`
+          : "As categorias sugeridas já estão todas aqui."
+      );
+      if (added > 0) router.refresh();
+    } catch {
+      setDefaultsMessage("Falha de conexão. Tente novamente.");
+    } finally {
+      setAddingDefaults(false);
+    }
+  }
+
+  const usedColors = Array.from(
+    new Set([
+      ...categories
+        .map((category) => category.color)
+        .filter((color): color is string => typeof color === "string" && HEX_COLOR.test(color))
+        .map((color) => color.toLowerCase()),
+      ...recentColors.map((color) => color.toLowerCase()),
+    ])
+  );
+
   return (
     <div className="space-y-4">
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">
-          Organização
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Categorias</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          As cores aparecem nos gráficos e ajudam a comparar seus gastos.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">
+            Organização
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Categorias</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            As cores aparecem nos gráficos e ajudam a comparar seus gastos.
+          </p>
+        </div>
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <Button variant="secondary" size="sm" onClick={addDefaults} disabled={addingDefaults}>
+            {addingDefaults ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            Adicionar categorias sugeridas
+          </Button>
+          {defaultsMessage ? (
+            <span className="text-[11px] text-slate-500">{defaultsMessage}</span>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -268,12 +434,16 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
           title="Despesas"
           subtitle="Para onde o dinheiro vai"
           items={categories.filter((category) => category.type === "despesa")}
+          usedColors={usedColors}
+          onColorUsed={rememberColor}
         />
         <CategorySection
           type="receita"
           title="Receitas"
           subtitle="De onde o dinheiro vem"
           items={categories.filter((category) => category.type === "receita")}
+          usedColors={usedColors}
+          onColorUsed={rememberColor}
         />
       </div>
 

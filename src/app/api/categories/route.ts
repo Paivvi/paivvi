@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
-import { PALETTE } from "@/lib/defaults";
+import { normalizeHexColor, PALETTE } from "@/lib/defaults";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -23,7 +23,10 @@ export async function POST(request: Request) {
       "SELECT COALESCE(MAX(sort_order), -1) AS max FROM categories WHERE user_id = ? AND type = ?"
     )
     .get<{ max: number }>(user.dataUserId, type);
-  const color = String(body?.color ?? PALETTE[Number(count?.total ?? 0) % PALETTE.length]);
+  const color = normalizeHexColor(
+    body?.color,
+    PALETTE[Number(count?.total ?? 0) % PALETTE.length]
+  );
 
   const id = crypto.randomUUID();
   await db

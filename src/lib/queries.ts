@@ -437,7 +437,9 @@ async function loadDashboard(
     label = "Últimos 12 meses";
   }
 
-  const horizon = addMonths(nowMonth, 3);
+  const forecastMonths = [nowMonth, addMonths(nowMonth, 1), addMonths(nowMonth, 2)];
+  const forecastFrom = monthStart(forecastMonths[0]);
+  const forecastTo = monthEnd(forecastMonths[forecastMonths.length - 1]);
   const chartMonths =
     key === "ano"
       ? Array.from({ length: 12 }, (_, i) => `${yearOf(today)}-${String(i + 1).padStart(2, "0")}`)
@@ -449,7 +451,7 @@ async function loadDashboard(
   // navegação de ~9 idas ao banco para ~2 lotes (o pool tem 5 conexões).
   const [
     totalsRows,
-    previstoRows,
+    forecastRows,
     monthlyRows,
     categoryRows,
     methodRows,
@@ -469,12 +471,16 @@ async function loadDashboard(
       .all<{ type: TxType; status: string; total: number }>(userId, from, to),
     db
       .prepare(
-        `SELECT type, SUM(amount_cents) AS total
+        `SELECT substr(date, 1, 7) AS month, type, SUM(amount_cents) AS total
          FROM transactions
-         WHERE user_id = ? AND status = 'previsto' AND date >= ? AND date <= ?
-         GROUP BY type`
+         WHERE user_id = ? AND date >= ? AND date <= ?
+         GROUP BY month, type`
       )
-      .all<{ type: TxType; total: number }>(userId, today, monthEnd(horizon)),
+      .all<{ month: string; type: TxType; total: number }>(
+        userId,
+        forecastFrom,
+        forecastTo
+      ),
     db
       .prepare(
         `SELECT substr(date, 1, 7) AS month, type, SUM(amount_cents) AS total
@@ -549,12 +555,24 @@ async function loadDashboard(
     if (r.type === "despesa") despesas += Number(r.total);
   }
 
-  let previstoReceitas = 0;
-  let previstoDespesas = 0;
-  for (const r of previstoRows) {
-    if (r.type === "receita") previstoReceitas += Number(r.total);
-    if (r.type === "despesa") previstoDespesas += Number(r.total);
+  const forecastMap = new Map<string, { receitas: number; despesas: number }>();
+  for (const month of forecastMonths) forecastMap.set(month, { receitas: 0, despesas: 0 });
+  for (const r of forecastRows) {
+    const entry = forecastMap.get(String(r.month));
+    if (!entry) continue;
+    if (r.type === "receita") entry.receitas += Number(r.total);
+    if (r.type === "despesa") entry.despesas += Number(r.total);
   }
+  const forecast: MonthTotals[] = forecastMonths.map((month) => {
+    const entry = forecastMap.get(month)!;
+    return {
+      month,
+      label: monthLabelLong(month),
+      receitas: entry.receitas,
+      despesas: entry.despesas,
+      saldo: entry.receitas - entry.despesas,
+    };
+  });
 
   const monthlyMap = new Map<string, { receitas: number; despesas: number }>();
   for (const m of chartMonths) monthlyMap.set(m, { receitas: 0, despesas: 0 });
@@ -585,9 +603,8 @@ async function loadDashboard(
       receitas,
       despesas,
       resultado: receitas - despesas,
-      previstoReceitas,
-      previstoDespesas,
     },
+    forecast,
     balances,
     totalBalance,
     monthly,

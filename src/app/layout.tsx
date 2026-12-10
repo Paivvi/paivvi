@@ -25,6 +25,11 @@ export const metadata: Metadata = {
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   formatDetection: { telephone: false },
+  // O Next.js gera "mobile-web-app-capable", mas o Safari do iOS ainda exige a
+  // tag legada abaixo para abrir o app da Tela de Início em modo standalone.
+  other: {
+    "apple-mobile-web-app-capable": "yes",
+  },
 };
 
 export const viewport: Viewport = {

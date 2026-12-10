@@ -35,12 +35,13 @@ export default async function DashboardPage({
   const params = await searchParams;
   const data = await getDashboard(user.dataUserId, params.p ?? "mes");
   const firstName = user.name.split(/\s+/)[0] || user.name;
+  const visibleBalances = data.balances.filter(({ balance }) => balance !== 0);
 
   const kpis = [
     {
       label: "Saldo em contas",
       value: data.totalBalance,
-      hint: `${data.balances.length} conta${data.balances.length === 1 ? "" : "s"}`,
+      hint: `${visibleBalances.length} conta${visibleBalances.length === 1 ? "" : "s"} com saldo`,
       href: "/contas",
       icon: Wallet,
       iconClass: "bg-brand-50 text-brand-600",
@@ -78,7 +79,7 @@ export default async function DashboardPage({
     },
   ];
 
-  const maxBalance = Math.max(1, ...data.balances.map((item) => Math.abs(item.balance)));
+  const maxBalance = Math.max(1, ...visibleBalances.map((item) => Math.abs(item.balance)));
   const hasData =
     data.recent.length > 0 ||
     data.upcoming.length > 0 ||
@@ -153,25 +154,58 @@ export default async function DashboardPage({
         })}
       </div>
 
-      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <Card className="p-4 sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-50 text-violet-600">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600">
             <CalendarClock className="h-4 w-4" />
           </span>
           <div>
-            <p className="text-xs font-semibold text-slate-700">Previstos nos próximos 90 dias</p>
-            <p className="text-[11px] text-slate-500">Contas futuras que ainda não foram confirmadas</p>
+            <p className="text-xs font-semibold text-slate-700">Previsão dos próximos meses</p>
+            <p className="text-[11px] text-slate-500">
+              Receitas e despesas confirmadas ou previstas, mês a mês
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="flex items-center gap-1.5 text-brand-600">
-            <ArrowUpRight className="h-4 w-4" />
-            {formatBRL(data.totals.previstoReceitas)}
-          </span>
-          <span className="flex items-center gap-1.5 text-rose-600">
-            <ArrowDownRight className="h-4 w-4" />
-            {formatBRL(data.totals.previstoDespesas)}
-          </span>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {data.forecast.map((month, index) => {
+            const relative = index === 0 ? "Este mês" : index === 1 ? "Próximo mês" : "Em 2 meses";
+            const label = month.label.charAt(0).toUpperCase() + month.label.slice(1);
+            return (
+              <div
+                key={month.month}
+                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-800">{label}</p>
+                  <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                    {relative}
+                  </span>
+                </div>
+                <dl className="mt-2 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="flex items-center gap-1.5 text-slate-500">
+                      <ArrowUpRight className="h-3.5 w-3.5 text-brand-500" />
+                      Receita esperada
+                    </dt>
+                    <dd className="font-semibold text-brand-600">{formatBRL(month.receitas)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="flex items-center gap-1.5 text-slate-500">
+                      <ArrowDownRight className="h-3.5 w-3.5 text-rose-500" />
+                      Despesa esperada
+                    </dt>
+                    <dd className="font-semibold text-rose-600">{formatBRL(month.despesas)}</dd>
+                  </div>
+                </dl>
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200 pt-2 text-xs">
+                  <span className="text-slate-500">Saldo previsto</span>
+                  <strong className={month.saldo >= 0 ? "text-brand-700" : "text-rose-600"}>
+                    {formatBRL(month.saldo)}
+                  </strong>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </Card>
 
@@ -234,7 +268,7 @@ export default async function DashboardPage({
                 }
               />
               <ul className="space-y-3 p-5 pt-4">
-                {data.balances.slice(0, 7).map(({ account, balance }) => (
+                {visibleBalances.slice(0, 7).map(({ account, balance }) => (
                   <li key={account.id}>
                     <div className="flex items-center justify-between gap-3 text-xs">
                       <span className="min-w-0 truncate font-medium text-slate-700">
@@ -257,8 +291,10 @@ export default async function DashboardPage({
                     </div>
                   </li>
                 ))}
-                {data.balances.length === 0 ? (
-                  <li className="py-4 text-center text-xs text-slate-500">Nenhuma conta cadastrada.</li>
+                {visibleBalances.length === 0 ? (
+                  <li className="py-4 text-center text-xs text-slate-500">
+                    Nenhuma conta com saldo no momento.
+                  </li>
                 ) : null}
               </ul>
             </Card>

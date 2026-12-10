@@ -191,9 +191,8 @@ export interface DashboardData {
     receitas: number;
     despesas: number;
     resultado: number;
-    previstoReceitas: number;
-    previstoDespesas: number;
   };
+  forecast: MonthTotals[];
   balances: Array<{ account: Account; balance: number }>;
   totalBalance: number;
   monthly: MonthTotals[];

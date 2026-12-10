@@ -23,7 +23,10 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 
 function isStandaloneMode(): boolean {
   if (typeof window === "undefined") return false;
-  if (window.matchMedia?.("(display-mode: standalone)").matches) return true;
+  const modes = ["standalone", "fullscreen", "minimal-ui"];
+  if (modes.some((mode) => window.matchMedia?.(`(display-mode: ${mode})`).matches)) {
+    return true;
+  }
   return Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
 }
 
@@ -103,9 +106,9 @@ export function NotificationsCard() {
 
   const status = useMemo<PushStatus>(() => {
     if (checking) return "checking";
+    if (subscribed) return "on";
     if (iosNeedsInstall) return "install";
     if (!supported) return "unsupported";
-    if (subscribed) return "on";
     if (permission === "denied") return "blocked";
     return "off";
   }, [checking, iosNeedsInstall, supported, subscribed, permission]);
@@ -115,6 +118,20 @@ export function NotificationsCard() {
     setMessage(null);
     if (!publicKey) {
       setError("Avisos ainda não configurados no servidor.");
+      return;
+    }
+    if (!("Notification" in window)) {
+      setError(
+        "Este navegador não expõe notificações. No iPhone, abra o Paivvi pelo ícone da Tela de Início."
+      );
+      return;
+    }
+    if (!("serviceWorker" in navigator)) {
+      setError("Este navegador não oferece service worker.");
+      return;
+    }
+    if (typeof Notification.requestPermission !== "function") {
+      setError("Este navegador não permite solicitar permissão de notificação.");
       return;
     }
 
@@ -127,6 +144,13 @@ export function NotificationsCard() {
           permissionResult === "denied"
             ? "Permissão bloqueada. Abra os Ajustes do aparelho, permita as notificações do Paivvi e volte aqui."
             : "Permissão de notificação não concedida."
+        );
+        return;
+      }
+
+      if (!("PushManager" in window)) {
+        setError(
+          "A permissão foi concedida, mas este navegador ainda não liberou o PushManager. No iPhone, remova o ícone antigo e adicione o Paivvi novamente à Tela de Início pelo Safari (iOS 16.4 ou mais recente)."
         );
         return;
       }
@@ -279,8 +303,27 @@ export function NotificationsCard() {
             </ol>
             <p className="mt-1.5">
               Requer iOS 16.4 ou mais recente. É uma limitação do iPhone: notificações push não
-              funcionam na aba normal do Safari.
+              funcionam na aba normal do Safari. Se você já adicionou à Tela de Início e esta
+              mensagem continua, remova o ícone antigo e adicione novamente pelo Safari — o iOS
+              guarda a configuração de instalação antiga.
             </p>
+            <details className="mt-2 text-[10px] text-amber-800/80">
+              <summary className="cursor-pointer font-semibold">Ver diagnóstico do aparelho</summary>
+              <ul className="mt-1.5 space-y-0.5">
+                <li>Modo instalado reconhecido: {standalone ? "sim" : "não"}</li>
+                <li>
+                  navigator.standalone:{" "}
+                  {typeof window !== "undefined"
+                    ? String(
+                        (navigator as Navigator & { standalone?: boolean }).standalone ?? false
+                      )
+                    : "—"}
+                </li>
+                <li>PushManager: {"PushManager" in window ? "disponível" : "indisponível"}</li>
+                <li>Notification: {"Notification" in window ? "disponível" : "indisponível"}</li>
+                <li>Permissão: {permission}</li>
+              </ul>
+            </details>
           </div>
         ) : null}
 
@@ -333,10 +376,16 @@ export function NotificationsCard() {
                 Verificar novamente
               </Button>
             ) : status === "install" ? (
-              <Button variant="secondary" onClick={() => void refresh()} disabled={busy}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Já instalei, verificar
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => void refresh()} disabled={busy}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Já instalei, verificar
+                </Button>
+                <Button onClick={() => void enable()} disabled={busy || !publicKey}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+                  Tentar ativar mesmo assim
+                </Button>
+              </>
             ) : null}
 
             {!publicKey ? (

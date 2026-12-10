@@ -389,6 +389,201 @@ export function SettingsClient({
       <NotificationsCard />
 
       {isMobileDevice ? (
+        <Card id="atalho">
+        <CardHeader
+          title="Importação de notificações"
+          subtitle="Envie o texto de uma notificação ou comprovante em 1 toque"
+          action={<BellRing className="h-4 w-4 text-slate-500" />}
+        />
+        <div className="space-y-4 p-5 pt-4">
+          <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-[11px] leading-relaxed text-sky-800">
+            {device === "ios" ? (
+              <>
+                O iOS <strong>não permite</strong> que nenhum app leia as notificações de outros
+                apps. Você pode escolher um dos métodos abaixo para enviar o texto ao Paivvi.
+              </>
+            ) : device === "android" ? (
+              <>
+                O Android <strong>também não permite</strong> que um PWA leia notificações de outros
+                apps sem permissão. Você pode escolher um dos métodos abaixo para enviar o texto da
+                notificação ao endereço.
+              </>
+            ) : (
+              <>
+                Nenhum navegador lê notificações de outros apps. No celular, use o{" "}
+                <strong>Atalhos</strong> (iPhone) ou um app de automação (Android) para enviar o
+                texto ao endereço abaixo. No computador, você também pode colar o texto manualmente
+                na aba Captura.
+              </>
+            )}
+            <p className="mt-1.5 font-semibold">Escolha o método que faz mais sentido para você:</p>
+          </div>
+
+          <div>
+            <span className="label">Endereço de captura (mantenha em segredo)</span>
+            <div className="flex items-start gap-2">
+              <code className="min-w-0 flex-1 break-all rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-[11px] leading-relaxed text-slate-600">
+                {captureUrl}
+              </code>
+              <Button variant="secondary" size="icon" onClick={copy} className="h-10 w-10 shrink-0" aria-label="Copiar">
+                {copied ? <Check className="h-4 w-4 text-brand-600" /> : <Copy className="h-4 w-4" />}
+              </Button>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Quem tiver esse endereço consegue criar capturas na sua conta. Não compartilhe.
+            </p>
+          </div>
+
+          {device === "ios" ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-semibold text-slate-800">
+                  Método 1 · Automação de notificação
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                  Se o seu iOS tiver{" "}
+                  <strong>Automação → Quando uma notificação for recebida</strong>, escolha os apps
+                  do banco e use o mesmo <strong>POST</strong> com o conteúdo da notificação. Pode
+                  ser preciso confirmar a execução e alguns apps escondem o texto; se não funcionar
+                  bem, use o Método 3.
+                </p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+                  Para pagamento por aproximação, a automação <strong>Carteira</strong> não recebe o
+                  valor. Use-a só para abrir{" "}
+                  <a href="/captura?rapido=1" className="font-semibold text-brand-700 underline">
+                    /captura?rapido=1
+                  </a>{" "}
+                  assim que o cartão for usado; você digita o valor e salva.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-semibold text-slate-800">
+                  Método 2 · Tocar atrás ou Botão de Ação
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                  Para colar uma notificação rapidinho, crie um atalho “Captura rápida” com{" "}
+                  <strong>“Pedir entrada de texto”</strong> e depois o mesmo <strong>POST</strong>,
+                  usando a variável <strong>Texto fornecido</strong>. Em{" "}
+                  <strong>Ajustes → Acessibilidade → Toque → Tocar atrás → Toque duplo</strong> (ou
+                  no Botão de Ação), escolha esse atalho. Copie o texto, toque duas vezes atrás do
+                  iPhone e cole.
+                </p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+                  Para digitar um valor na hora, use{" "}
+                  <a
+                    href="/captura?rapido=1"
+                    className="font-semibold text-brand-700 underline"
+                  >
+                    /captura?rapido=1
+                  </a>{" "}
+                  como atalho na Tela de Início ou em “Abrir URL”. O campo de valor já fica em foco.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-semibold text-slate-800">
+                  Método 3 · Compartilhar o texto
+                </p>
+                <ol className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-slate-600">
+                  <li>
+                    <strong className="text-slate-800">1.</strong> Abra <strong>Atalhos</strong> →{" "}
+                    <strong>+</strong> e dê o nome “Paivvi”.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">2.</strong> No topo do atalho (ou no ícone de
+                    ajustes), ative <strong>Mostrar na Folha de Compartilhamento</strong> e escolha
+                    receber <strong>Textos</strong>.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">3.</strong> Adicione{" "}
+                    <strong>“Obter conteúdo de URL”</strong>, cole o endereço acima e toque em{" "}
+                    <strong>Mostrar mais</strong>.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">4.</strong> Método: <strong>POST</strong>.
+                    Corpo da solicitação: <strong>Texto</strong>. No campo de texto, selecione a
+                    variável <strong>Entrada do atalho</strong>.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">5.</strong> Teste rodando o atalho com um
+                    texto e confira em <strong>Captura</strong>. Depois, em qualquer app, use
+                    Compartilhar → Paivvi.
+                  </li>
+                </ol>
+              </div>
+            </div>
+          ) : device === "android" ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-semibold text-slate-800">
+                  Compartilhar direto para o Paivvi (Android)
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                  Com o Paivvi instalado, toque em <strong>Compartilhar</strong> em qualquer texto ou
+                  notificação e escolha <strong>Paivvi</strong>. O texto abre na Captura já
+                  interpretado, pronto para revisar.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-semibold text-slate-800">
+                  Tasker + AutoNotification (mais automático)
+                </p>
+                <ol className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-slate-600">
+                  <li>
+                    <strong className="text-slate-800">1.</strong> Instale <strong>Tasker</strong> e{" "}
+                    <strong>AutoNotification</strong> e permita o acesso às notificações.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">2.</strong> Crie um perfil{" "}
+                    <strong>Evento → UI → Notificação</strong> e escolha os apps do banco.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">3.</strong> Na tarefa, use{" "}
+                    <strong>HTTP POST</strong> para o endereço acima, com corpo{" "}
+                    <strong>JSON</strong> <code>{'{"text":"%antext"}'}</code> e cabeçalho{" "}
+                    <code>Content-Type: application/json</code>.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">4.</strong> O texto cai na aba{" "}
+                    <strong>Captura</strong> para você revisar e salvar.
+                  </li>
+                </ol>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-semibold text-slate-800">
+                  MacroDroid ou HTTP Shortcuts (mais simples)
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                  Crie uma requisição <strong>POST</strong> com o texto da notificação e dispare
+                  pelo gatilho de notificação do app ou por um widget na tela inicial. Se o app só
+                  fizer GET, use o endereço acima com <code>&amp;text=...</code> no final.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs leading-relaxed text-slate-600">
+              Abra esta página no celular para configurar o atalho. O endereço e o teste abaixo
+              funcionam em qualquer aparelho.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={testCapture} disabled={testing}>
+              {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4 text-brand-600" />}
+              Criar captura de teste
+            </Button>
+            {tested ? (
+              <span className="text-xs font-semibold text-brand-600">
+                Criada! Abra “Captura” para confirmar.
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </Card>
+      ) : null}
+
+      {isMobileDevice ? (
         <Card>
           <CardHeader
             title="Barra inferior do celular"
@@ -484,221 +679,6 @@ export function SettingsClient({
           </div>
         </div>
         </Card>
-      ) : null}
-
-      {isMobileDevice ? (
-        <Card id="atalho">
-        <CardHeader
-          title="Importação de notificações"
-          subtitle="Envie o texto de uma notificação ou comprovante em 1 toque"
-          action={<BellRing className="h-4 w-4 text-slate-500" />}
-        />
-        <div className="space-y-4 p-5 pt-4">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-800">
-            {device === "ios" ? (
-              <>
-                O iOS <strong>não permite</strong> que nenhum app leia as notificações de outros
-                apps. O caminho confiável é um Atalho: você compartilha o texto (ou usa “Tocar
-                atrás”) e o Paivvi registra a captura para revisar.
-              </>
-            ) : device === "android" ? (
-              <>
-                O Android <strong>também não permite</strong> que um PWA leia notificações de outros
-                apps sem permissão. Use Tasker + AutoNotification, MacroDroid ou HTTP Shortcuts
-                para enviar o texto da notificação ao endereço abaixo.
-              </>
-            ) : (
-              <>
-                Nenhum navegador lê notificações de outros apps. No celular, use o{" "}
-                <strong>Atalhos</strong> (iPhone) ou um app de automação (Android) para enviar o
-                texto ao endereço abaixo. No computador, você também pode colar o texto manualmente
-                na aba Captura.
-              </>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
-            <p className="font-semibold text-slate-700">O que dá e o que não dá para automatizar</p>
-            <ul className="mt-1 list-disc space-y-1 pl-4">
-              <li>
-                <strong>Pix, compras, transferências e boletos:</strong> funcionam bem pelo texto da
-                notificação ou do comprovante; o app já tenta preencher valor, tipo e descrição.
-              </li>
-              <li>
-                <strong>Pagamento por aproximação (Apple Pay / Google Wallet):</strong> a automação
-                “Carteira” do iPhone só sabe que o cartão foi usado; a Apple não entrega valor nem
-                estabelecimento. Nesse caso, use a Captura rápida e digite o valor.
-              </li>
-              <li>
-                <strong>100% automático:</strong> só com a automação “Quando uma notificação for
-                recebida”, quando o seu iOS oferecer. Ela pode pedir confirmação e nem sempre entrega
-                o texto completo; Compartilhar ou “Tocar atrás” continua sendo o plano B.
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <span className="label">Endereço de captura (mantenha em segredo)</span>
-            <div className="flex items-start gap-2">
-              <code className="min-w-0 flex-1 break-all rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-mono text-[11px] leading-relaxed text-slate-600">
-                {captureUrl}
-              </code>
-              <Button variant="secondary" size="icon" onClick={copy} className="h-10 w-10 shrink-0" aria-label="Copiar">
-                {copied ? <Check className="h-4 w-4 text-brand-600" /> : <Copy className="h-4 w-4" />}
-              </Button>
-            </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              Quem tiver esse endereço consegue criar capturas na sua conta. Não compartilhe.
-            </p>
-          </div>
-
-          {device === "ios" ? (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Método 1 · Compartilhar o texto (recomendado)
-                </p>
-                <ol className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-slate-600">
-                  <li>
-                    <strong className="text-slate-800">1.</strong> Abra <strong>Atalhos</strong> →{" "}
-                    <strong>+</strong> e dê o nome “Paivvi”.
-                  </li>
-                  <li>
-                    <strong className="text-slate-800">2.</strong> No topo do atalho (ou no ícone de
-                    ajustes), ative <strong>Mostrar na Folha de Compartilhamento</strong> e escolha
-                    receber <strong>Textos</strong>.
-                  </li>
-                  <li>
-                    <strong className="text-slate-800">3.</strong> Adicione{" "}
-                    <strong>“Obter conteúdo de URL”</strong>, cole o endereço acima e toque em{" "}
-                    <strong>Mostrar mais</strong>.
-                  </li>
-                  <li>
-                    <strong className="text-slate-800">4.</strong> Método: <strong>POST</strong>.
-                    Corpo da solicitação: <strong>Texto</strong>. No campo de texto, selecione a
-                    variável <strong>Entrada do atalho</strong>.
-                  </li>
-                  <li>
-                    <strong className="text-slate-800">5.</strong> Teste rodando o atalho com um
-                    texto e confira em <strong>Captura</strong>. Depois, em qualquer app, use
-                    Compartilhar → Paivvi.
-                  </li>
-                </ol>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Método 2 · Tocar atrás ou Botão de Ação
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  Para colar uma notificação rapidinho, crie um atalho “Captura rápida” com{" "}
-                  <strong>“Pedir entrada de texto”</strong> e depois o mesmo <strong>POST</strong>,
-                  usando a variável <strong>Texto fornecido</strong>. Em{" "}
-                  <strong>Ajustes → Acessibilidade → Toque → Tocar atrás → Toque duplo</strong> (ou
-                  no Botão de Ação), escolha esse atalho. Copie o texto, toque duas vezes atrás do
-                  iPhone e cole.
-                </p>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
-                  Para digitar um valor na hora, use{" "}
-                  <a
-                    href="/captura?rapido=1"
-                    className="font-semibold text-brand-700 underline"
-                  >
-                    /captura?rapido=1
-                  </a>{" "}
-                  como atalho na Tela de Início ou em “Abrir URL”. O campo de valor já fica em foco.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Método 3 · Automação de notificação (opcional)
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  Se o seu iOS tiver{" "}
-                  <strong>Automação → Quando uma notificação for recebida</strong>, escolha os apps
-                  do banco e use o mesmo <strong>POST</strong> com o conteúdo da notificação. Pode
-                  ser preciso confirmar a execução e alguns apps escondem o texto; se não funcionar
-                  bem, volte para o Método 1.
-                </p>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
-                  Para pagamento por aproximação, a automação <strong>Carteira</strong> não recebe o
-                  valor. Use-a só para abrir{" "}
-                  <a href="/captura?rapido=1" className="font-semibold text-brand-700 underline">
-                    /captura?rapido=1
-                  </a>{" "}
-                  assim que o cartão for usado; você digita o valor e salva.
-                </p>
-              </div>
-            </div>
-          ) : device === "android" ? (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Compartilhar direto para o Paivvi (Android)
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  Com o Paivvi instalado, toque em <strong>Compartilhar</strong> em qualquer texto ou
-                  notificação e escolha <strong>Paivvi</strong>. O texto abre na Captura já
-                  interpretado, pronto para revisar.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Tasker + AutoNotification (mais automático)
-                </p>
-                <ol className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-slate-600">
-                  <li>
-                    <strong className="text-slate-800">1.</strong> Instale <strong>Tasker</strong> e{" "}
-                    <strong>AutoNotification</strong> e permita o acesso às notificações.
-                  </li>
-                  <li>
-                    <strong className="text-slate-800">2.</strong> Crie um perfil{" "}
-                    <strong>Evento → UI → Notificação</strong> e escolha os apps do banco.
-                  </li>
-                  <li>
-                    <strong className="text-slate-800">3.</strong> Na tarefa, use{" "}
-                    <strong>HTTP POST</strong> para o endereço acima, com corpo{" "}
-                    <strong>JSON</strong> <code>{'{"text":"%antext"}'}</code> e cabeçalho{" "}
-                    <code>Content-Type: application/json</code>.
-                  </li>
-                  <li>
-                    <strong className="text-slate-800">4.</strong> O texto cai na aba{" "}
-                    <strong>Captura</strong> para você revisar e salvar.
-                  </li>
-                </ol>
-              </div>
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  MacroDroid ou HTTP Shortcuts (mais simples)
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  Crie uma requisição <strong>POST</strong> com o texto da notificação e dispare
-                  pelo gatilho de notificação do app ou por um widget na tela inicial. Se o app só
-                  fizer GET, use o endereço acima com <code>&amp;text=...</code> no final.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs leading-relaxed text-slate-600">
-              Abra esta página no celular para configurar o atalho. O endereço e o teste abaixo
-              funcionam em qualquer aparelho.
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={testCapture} disabled={testing}>
-              {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4 text-brand-600" />}
-              Criar captura de teste
-            </Button>
-            {tested ? (
-              <span className="text-xs font-semibold text-brand-600">
-                Criada! Abra “Captura” para confirmar.
-              </span>
-            ) : null}
-          </div>
-        </div>
-      </Card>
       ) : null}
 
       <Card>

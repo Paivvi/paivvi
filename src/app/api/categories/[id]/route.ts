@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
+import { normalizeHexColor } from "@/lib/defaults";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -21,7 +22,10 @@ export async function PATCH(request: Request, ctx: Ctx) {
 
   const name = body.name !== undefined ? String(body.name).trim().slice(0, 60) : existing.name;
   if (!name) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
-  const color = body.color !== undefined ? String(body.color) : existing.color;
+  const color =
+    body.color !== undefined
+      ? normalizeHexColor(body.color, existing.color ?? "#64748b")
+      : existing.color;
 
   await db
     .prepare("UPDATE categories SET name = ?, color = ? WHERE id = ? AND user_id = ?")

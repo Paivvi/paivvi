@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
+  Check,
+  ListChecks,
   Loader2,
   Pencil,
   Plus,
@@ -12,7 +14,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { BulkEditModal } from "@/components/bulk-edit-modal";
 import { TransactionModal } from "@/components/transaction-modal";
+import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { formatBR, monthLabelLong } from "@/lib/dates";
 import type {
@@ -23,6 +27,39 @@ import type {
   TransactionRow,
   TxType,
 } from "@/lib/types";
+
+const MAX_BULK = 200;
+
+function RoundedCheckbox({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        onChange();
+      }}
+      className={cn(
+        "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition",
+        checked
+          ? "border-brand-500 bg-brand-500 text-white"
+          : "border-slate-300 bg-white text-transparent hover:border-brand-400"
+      )}
+    >
+      <Check className="h-3.5 w-3.5" strokeWidth={3} />
+    </button>
+  );
+}
 
 export function TransactionsClient({
   transactions,
@@ -61,6 +98,9 @@ export function TransactionsClient({
   const [open, setOpen] = useState(initialOpen);
   const [editing, setEditing] = useState<TransactionRow | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const rows = useMemo(() => {
     return transactions.map(
@@ -103,6 +143,7 @@ export function TransactionsClient({
 
   useEffect(() => {
     setVisible(60);
+    setSelected(new Set());
   }, [query, month, type, category, status, fixedType]);
 
   const filtered = useMemo(() => {
@@ -148,6 +189,12 @@ export function TransactionsClient({
   const hasFilters = Boolean(
     query || (month && month !== initialMonth) || (!fixedType && type) || category || status
   );
+  const selectedRows = useMemo(
+    () => rows.filter((tx) => selected.has(tx.id)),
+    [rows, selected]
+  );
+  const allVisibleSelected =
+    visibleRows.length > 0 && visibleRows.every((tx) => selected.has(tx.id));
 
   function clearFilters() {
     setQuery("");
@@ -180,6 +227,55 @@ export function TransactionsClient({
     }
   }
 
+  function toggleSelectMode() {
+    setSelectMode((current) => !current);
+    setSelected(new Set());
+    setBulkOpen(false);
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+        return next;
+      }
+      if (next.size >= MAX_BULK) {
+        window.alert(`Você pode editar até ${MAX_BULK} lançamentos por vez.`);
+        return current;
+      }
+      next.add(id);
+      return next;
+    });
+  }
+
+  function selectAllVisible() {
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const tx of visibleRows) {
+        if (next.size >= MAX_BULK) break;
+        next.add(tx.id);
+      }
+      return next;
+    });
+  }
+
+  function toggleSelectAllVisible() {
+    if (allVisibleSelected) {
+      setSelected((current) => {
+        const next = new Set(current);
+        for (const tx of visibleRows) next.delete(tx.id);
+        return next;
+      });
+      return;
+    }
+    selectAllVisible();
+  }
+
+  function clearSelected() {
+    setSelected(new Set());
+  }
+
   const despesas = categories.filter((item) => item.type === "despesa");
   const receitas = categories.filter((item) => item.type === "receita");
   const showDespesas = fixedType !== "receita";
@@ -207,9 +303,20 @@ export function TransactionsClient({
             {filtered.length} de {rows.length} {pageNoun}
           </p>
         </div>
-        <Button onClick={openNew} className="self-start sm:self-auto">
-          <Plus className="h-4 w-4" /> {newLabel}
-        </Button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <Button
+            variant="secondary"
+            onClick={toggleSelectMode}
+            disabled={!selectMode && filtered.length === 0}
+            className="whitespace-nowrap"
+          >
+            <ListChecks className="h-4 w-4" />
+            {selectMode ? "Cancelar" : "Selecionar"}
+          </Button>
+          <Button onClick={openNew} className="whitespace-nowrap">
+            <Plus className="h-4 w-4" /> {newLabel}
+          </Button>
+        </div>
       </div>
 
       <Card className="p-3 sm:p-4">
@@ -306,6 +413,46 @@ export function TransactionsClient({
         </div>
       </Card>
 
+      {selectMode ? (
+        <Card className="p-3 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-700">
+              {selected.size} selecionado{selected.size === 1 ? "" : "s"}
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Marque os lançamentos para editar vários de uma vez.
+            </span>
+            <span className="text-[10px] text-slate-400">Máx. {MAX_BULK}</span>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={toggleSelectAllVisible}
+                disabled={visibleRows.length === 0}
+              >
+                {allVisibleSelected ? "Desmarcar visíveis" : "Selecionar visíveis"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearSelected}
+                disabled={selected.size === 0}
+              >
+                Limpar
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => setBulkOpen(true)}
+                disabled={selected.size === 0}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Editar selecionados
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
       {filtered.length === 0 ? (
         <Card>
           <EmptyState
@@ -325,6 +472,15 @@ export function TransactionsClient({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-[10px] uppercase tracking-wider text-slate-500">
+                  <th className="w-10 px-3 py-3 font-medium">
+                    {selectMode ? (
+                      <RoundedCheckbox
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        label="Selecionar todos os visíveis"
+                      />
+                    ) : null}
+                  </th>
                   <th className="px-5 py-3 font-medium">Data</th>
                   <th className="px-3 py-3 font-medium">Descrição</th>
                   <th className="px-3 py-3 font-medium">Categoria</th>
@@ -336,7 +492,22 @@ export function TransactionsClient({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visibleRows.map((tx) => (
-                  <tr key={tx.id} className="group transition hover:bg-slate-50/70">
+                  <tr
+                    key={tx.id}
+                    className={cn(
+                      "group transition hover:bg-slate-50/70",
+                      selectMode && selected.has(tx.id) && "bg-brand-50/60"
+                    )}
+                  >
+                    <td className="px-3 py-3">
+                      {selectMode ? (
+                        <RoundedCheckbox
+                          checked={selected.has(tx.id)}
+                          onChange={() => toggleSelected(tx.id)}
+                          label={`Selecionar ${tx.description || tx.category_name || "lançamento"}`}
+                        />
+                      ) : null}
+                    </td>
                     <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">
                       {formatBR(tx.date)}
                     </td>
@@ -415,9 +586,19 @@ export function TransactionsClient({
 
           <ul className="divide-y divide-slate-100 md:hidden">
             {visibleRows.map((tx) => (
-              <li key={tx.id} className="p-4">
+              <li
+                key={tx.id}
+                className={cn("p-4", selectMode && selected.has(tx.id) && "bg-brand-50/60")}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-2.5">
+                    {selectMode ? (
+                      <RoundedCheckbox
+                        checked={selected.has(tx.id)}
+                        onChange={() => toggleSelected(tx.id)}
+                        label={`Selecionar ${tx.description || tx.category_name || "lançamento"}`}
+                      />
+                    ) : null}
                     {tx.type === "receita" ? (
                       <ArrowUpCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
                     ) : (
@@ -486,6 +667,20 @@ export function TransactionsClient({
         methods={methods}
         initial={editing}
         initialType={fixedType}
+      />
+
+      <BulkEditModal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onSaved={() => {
+          setBulkOpen(false);
+          setSelectMode(false);
+          setSelected(new Set());
+        }}
+        transactions={selectedRows}
+        categories={categories}
+        accounts={accounts}
+        methods={methods}
       />
     </div>
   );
