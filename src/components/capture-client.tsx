@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownCircle,
@@ -28,19 +28,53 @@ import type {
   TxType,
 } from "@/lib/types";
 
+function matchByName<T extends { name: string }>(items: T[], text: string): T | undefined {
+  const lower = text.toLowerCase();
+  return items.find(
+    (item) => item.name.trim().length >= 3 && lower.includes(item.name.trim().toLowerCase())
+  );
+}
+
+function matchMethod(methods: PaymentMethod[], text: string): PaymentMethod | undefined {
+  const direct = matchByName(methods, text);
+  if (direct) return direct;
+
+  const lower = text.toLowerCase();
+  const rules: Array<[RegExp, RegExp]> = [
+    [/cr[eé]dito/, /cr[eé]dito/i],
+    [/d[eé]bito/, /d[eé]bito/i],
+    [/pix/, /pix/i],
+    [/dinheiro/, /dinheiro/i],
+    [/boleto/, /boleto/i],
+    [/transfer[eê]ncia|ted|doc/, /transfer[eê]ncia|ted|doc/i],
+  ];
+
+  for (const [test, name] of rules) {
+    if (!test.test(lower)) continue;
+    const found = methods.find((method) => name.test(method.name));
+    if (found) return found;
+  }
+  return undefined;
+}
+
 export function CaptureClient({
   categories,
   accounts,
   methods,
   inbox,
+  quick = false,
+  initialText = "",
 }: {
   categories: Category[];
   accounts: Account[];
   methods: PaymentMethod[];
   inbox: InboxItem[];
+  quick?: boolean;
+  initialText?: string;
 }) {
   const router = useRouter();
   const amountRef = useRef<HTMLInputElement>(null);
+  const startedRef = useRef(false);
 
   const [type, setType] = useState<TxType>("despesa");
   const [amount, setAmount] = useState("");
@@ -51,7 +85,7 @@ export function CaptureClient({
   const [methodId, setMethodId] = useState("");
   const [status, setStatus] = useState<TxStatus>("confirmado");
 
-  const [pasteText, setPasteText] = useState("");
+  const [pasteText, setPasteText] = useState(initialText);
   const [items, setItems] = useState<InboxItem[]>(inbox);
 
   const [saving, setSaving] = useState(false);
@@ -59,6 +93,18 @@ export function CaptureClient({
   const [saved, setSaved] = useState<string | null>(null);
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    if (initialText.trim()) {
+      interpret(initialText);
+    } else if (quick) {
+      amountRef.current?.focus();
+    }
+    // Roda uma única vez: o texto inicial vem da URL de captura rápida.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const typeCategories = categories.filter((category) => category.type === type);
   const selectedMethod = type === "despesa"
@@ -142,13 +188,31 @@ export function CaptureClient({
 
   function interpret(text: string) {
     const parsed = parseCapture(text);
+    const nextType = parsed.type ?? type;
     if (parsed.amount_cents) setAmount(centsToInput(parsed.amount_cents));
     if (parsed.type) {
       setType(parsed.type);
-      if (parsed.type === "receita") setMethodId("");
+      if (parsed.type !== type) setCategoryId("");
     }
     if (parsed.description) setDescription(parsed.description);
     if (parsed.date) setDate(parsed.date);
+
+    const category = matchByName(
+      categories.filter((item) => item.type === nextType),
+      text
+    );
+    if (category) setCategoryId(category.id);
+
+    const account = matchByName(accounts, text);
+    if (account) setAccountId(account.id);
+
+    if (nextType === "despesa") {
+      const method = matchMethod(methods, text);
+      if (method) setMethodId(method.id);
+    } else {
+      setMethodId("");
+    }
+
     setError(null);
     amountRef.current?.focus();
   }

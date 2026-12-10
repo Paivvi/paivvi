@@ -11,9 +11,9 @@ export interface ParsedCapture {
 }
 
 const INCOME =
-  /\b(receb\w*|recebid[oa]|sal[aá]rio|dep[oó]sito|estorno|reembolso|cashback|rendimento|creditad[oa]|entrada)\b/i;
+  /\b(receb\w*|recebiment\w*|sal[aá]rio|dep[oó]sito|estorno|reembolso|cashback|rendimento|creditad[oa]|entrada|venda|resgate|dividendo|juros\s+recebidos?)\b/i;
 const EXPENSE =
-  /\b(enviad\w*|pag\w*|compra|d[eé]bito|sa[ií]da|boleto|fatura|cobran[cç]a|pix\s+para)\b/i;
+  /\b(enviad\w*|pag\w*|compra|comprou|d[eé]bito|sa[ií]da|boleto|fatura|cobran[cç]a|pix\s+para|pix\b[^.]{0,40}\bpara\b|saque|tarifa|taxa|multa|juros|assinatura|mensalidade|recarga|parcela|financiamento|d[eé]bito\s+autom[aá]tico)\b/i;
 
 const CONNECTIVE = /(?:de|do|da|dos|das|para|em|no|na|nos|nas|por|com|aos?|às?)/gi;
 
@@ -31,6 +31,13 @@ function extractDescription(cleaned: string): string {
   text = text.replace(/\b\d{2}\/\d{2}(?:\/\d{2,4})?\b/g, " ");
   text = text.replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/g, " ");
 
+  // Card / bank identifiers and common fillers.
+  text = text.replace(/\b(?:cart[aã]o(?:\s+final|\s+terminado\s+em)?\s*\*?\d{4})\b/gi, " ");
+  text = text.replace(/\b(?:via|por)\s+(?:pix|ted|doc|cart[aã]o)\b/gi, " ");
+  text = text.replace(/\b(?:no|na)\s+(?:cr[eé]dito|d[eé]bito)\b/gi, " ");
+  text = text.replace(/\b(?:hoje|ontem|agora)\b/gi, " ");
+  text = text.replace(/\b(?:seu|sua)\s+(?:pix|transfer[eê]ncia|compra|pagamento)\b/gi, " ");
+
   // Notification intro / bank boilerplate.
   text = text.replace(/^\s*(?:nova\s+mensagem|notifica[cç][aã]o|aviso|alerta)\s*[:\-–—]\s*/i, " ");
   text = text.replace(
@@ -41,7 +48,7 @@ function extractDescription(cleaned: string): string {
     /^\s*(?:pix|transfer[eê]ncia|ted|doc|compra|pagamento|boleto|d[eé]bito|cr[eé]dito)\s+(?:enviad[oa]|recebid[oa]|aprovad[oa]|realizad[oa]|efetuad[oa]|no\s+d[eé]bito|no\s+cr[eé]dito)\s*/i,
     " "
   );
-  text = text.replace(/\b(?:aprovad[oa]|realizad[oa]|efetuad[oa]|conclu[ií]d[oa]|com\s+sucesso)\b/gi, " ");
+  text = text.replace(/\b(?:aprovad[oa]|realizad[oa]|efetuad[oa]|conclu[ií]d[oa]|com\s+sucesso|creditad[oa]|debitad[oa]|cobrad[oa])\b/gi, " ");
   text = text.replace(
     /^\s*(?:estorno|reembolso|cashback)\s+(?:recebid[oa]|de|do|da|dos|das)\s*/i,
     " "

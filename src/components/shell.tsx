@@ -311,7 +311,7 @@ export function Shell({
         ) : null}
       </aside>
 
-      <header className="safe-top sticky top-0 z-20 flex items-center justify-between gap-3 rounded-t-2xl border-b border-brand-600/40 bg-brand-500 px-4 py-2 md:hidden">
+      <header className="safe-top sticky top-0 z-20 flex items-center justify-between gap-3 rounded-b-2xl border-b border-brand-600/40 bg-brand-500 px-4 py-2 md:hidden">
         <Link href="/" aria-label="Paivvi — Início">
           <Image
             src="/brand/paivvi-logo-white.png"

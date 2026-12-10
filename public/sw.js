@@ -1,4 +1,4 @@
-const CACHE = "paivvi-v4";
+const CACHE = "paivvi-v5";
 const PRECACHE = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { pushConfigured } from "@/lib/push";
 
 interface SubscriptionBody {
   endpoint?: string;
@@ -11,6 +12,13 @@ interface SubscriptionBody {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+
+  if (!pushConfigured()) {
+    return NextResponse.json(
+      { error: "Os avisos ainda não estão configurados no servidor." },
+      { status: 503 }
+    );
+  }
 
   const body = (await request.json().catch(() => null)) as SubscriptionBody | null;
   if (!body) return NextResponse.json({ error: "Corpo inválido." }, { status: 400 });

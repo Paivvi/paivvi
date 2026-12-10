@@ -10,6 +10,16 @@
   "background_color": "#f2fbfb",
   "theme_color": "#56c4c8",
   "categories": ["finance", "productivity"],
+  "share_target": {
+    "action": "/compartilhar",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
   "icons": [
     {
       "src": "/icons/icon-192.png",
