@@ -437,7 +437,8 @@ export function SettingsClient({
           {device === "ios" ? (
             <div className="space-y-3">
               <p className="text-[11px] leading-relaxed text-slate-500">
-                O endereço de captura é o mesmo para os três métodos. Toque no ícone de copiar
+                O endereço de captura é o mesmo para os três métodos. Todos usam corpo{" "}
+                <strong>JSON</strong> com a chave <code>text</code>. Toque no ícone de copiar
                 acima antes de começar.
               </p>
 
@@ -471,13 +472,19 @@ export function SettingsClient({
                   </li>
                   <li>
                     <strong className="text-slate-800">5.</strong> Em <strong>Método</strong>,
-                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong>,
-                    escolha <strong>Texto</strong>. Toque no campo de texto e escolha o dado da
-                    notificação (geralmente <strong>Entrada do atalho</strong> ou{" "}
-                    <strong>Notificação</strong>).
+                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong> (ou
+                    “Pedir corpo”), deixe <strong>JSON</strong>.
                   </li>
                   <li>
-                    <strong className="text-slate-800">6.</strong> Desative{" "}
+                    <strong className="text-slate-800">6.</strong> Toque no <strong>+ verde</strong>{" "}
+                    em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
+                    preencha: <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "}
+                    <strong>Texto</strong> = a variável com o conteúdo da notificação (geralmente{" "}
+                    <strong>Entrada do atalho</strong> ou <strong>Notificação</strong>). Não digite
+                    a notificação à mão: escolha a variável no teclado.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">7.</strong> Desative{" "}
                     <strong>Perguntar antes de executar</strong> se o iOS permitir. Faça um teste
                     recebendo uma notificação e confira em <strong>Captura</strong>.
                   </li>
@@ -513,19 +520,25 @@ export function SettingsClient({
                   </li>
                   <li>
                     <strong className="text-slate-800">4.</strong> Em <strong>Método</strong>,
-                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong>,
-                    escolha <strong>Texto</strong>. Toque no campo de texto e escolha{" "}
-                    <strong>Texto fornecido</strong>.
+                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong> (ou
+                    “Pedir corpo”), deixe <strong>JSON</strong>.
                   </li>
                   <li>
-                    <strong className="text-slate-800">5.</strong> Abra{" "}
+                    <strong className="text-slate-800">5.</strong> Toque no <strong>+ verde</strong>{" "}
+                    em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
+                    preencha: <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "}
+                    <strong>Texto</strong> = <strong>Texto fornecido</strong> (a variável da ação
+                    “Pedir entrada de texto”). Não digite a notificação à mão.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">6.</strong> Abra{" "}
                     <strong>Ajustes → Acessibilidade → Toque → Tocar atrás</strong> e escolha{" "}
                     <strong>Toque duplo</strong>. Selecione o atalho “Captura rápida”. No iPhone
                     com <strong>Botão de Ação</strong>, escolha o atalho em{" "}
                     <strong>Ajustes → Botão de Ação</strong>.
                   </li>
                   <li>
-                    <strong className="text-slate-800">6.</strong> Copie o texto da notificação,
+                    <strong className="text-slate-800">7.</strong> Copie o texto da notificação,
                     toque duas vezes atrás do iPhone (ou pressione o Botão de Ação), cole e salve.
                   </li>
                 </ol>
@@ -565,12 +578,18 @@ export function SettingsClient({
                   </li>
                   <li>
                     <strong className="text-slate-800">4.</strong> Em <strong>Método</strong>,
-                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong>,
-                    escolha <strong>Texto</strong>. Toque no campo de texto e escolha{" "}
-                    <strong>Entrada do atalho</strong>.
+                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong> (ou
+                    “Pedir corpo”), deixe <strong>JSON</strong>.
                   </li>
                   <li>
-                    <strong className="text-slate-800">5.</strong> Faça um teste com um texto e
+                    <strong className="text-slate-800">5.</strong> Toque no <strong>+ verde</strong>{" "}
+                    em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
+                    preencha: <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "}
+                    <strong>Texto</strong> = <strong>Entrada do atalho</strong>. Não digite a
+                    notificação à mão: escolha a variável no teclado.
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">6.</strong> Faça um teste com um texto e
                     confira em <strong>Captura</strong>. Depois, em qualquer app, toque em{" "}
                     <strong>Compartilhar → Paivvi</strong>.
                   </li>
