@@ -437,8 +437,8 @@ export function SettingsClient({
           {device === "ios" ? (
             <div className="space-y-3">
               <p className="text-[11px] leading-relaxed text-slate-500">
-                O endereço de captura é o mesmo para os três métodos. Toque em copiar acima antes
-                de começar.
+                O endereço de captura é o mesmo para os três métodos. Toque no ícone de copiar
+                acima antes de começar.
               </p>
 
               <div className="rounded-xl border border-slate-200 p-3">
@@ -472,7 +472,7 @@ export function SettingsClient({
                   <li>
                     <strong className="text-slate-800">5.</strong> Em <strong>Método</strong>,
                     escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong>,
-                    escolha <strong>Texto</strong> e selecione a variável com o texto da
+                    escolha <strong>Texto</strong>. Toque no campo de texto e escolha o dado da
                     notificação (geralmente <strong>Entrada do atalho</strong> ou{" "}
                     <strong>Notificação</strong>).
                   </li>
@@ -514,7 +514,7 @@ export function SettingsClient({
                   <li>
                     <strong className="text-slate-800">4.</strong> Em <strong>Método</strong>,
                     escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong>,
-                    escolha <strong>Texto</strong> e selecione a variável{" "}
+                    escolha <strong>Texto</strong>. Toque no campo de texto e escolha{" "}
                     <strong>Texto fornecido</strong>.
                   </li>
                   <li>
@@ -566,7 +566,7 @@ export function SettingsClient({
                   <li>
                     <strong className="text-slate-800">4.</strong> Em <strong>Método</strong>,
                     escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong>,
-                    escolha <strong>Texto</strong> e selecione a variável{" "}
+                    escolha <strong>Texto</strong>. Toque no campo de texto e escolha{" "}
                     <strong>Entrada do atalho</strong>.
                   </li>
                   <li>
