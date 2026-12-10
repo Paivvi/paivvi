@@ -478,10 +478,12 @@ export function SettingsClient({
                   <li>
                     <strong className="text-slate-800">6.</strong> Toque no <strong>+ verde</strong>{" "}
                     em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
-                    preencha: <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "}
-                    <strong>Texto</strong> = a variável com o conteúdo da notificação (geralmente{" "}
-                    <strong>Entrada do atalho</strong> ou <strong>Notificação</strong>). Não digite
-                    a notificação à mão: escolha a variável no teclado.
+                    preencha: <br />
+                    <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "} <br />
+                    <strong>Texto</strong> = toque em <strong>Notificação</strong> →{" "}
+                    <strong>Obter</strong> → <strong>Corpo</strong>. Não escolha “Notificação”
+                    inteira: ela abre todos os campos e pode dar erro. Não digite a notificação à
+                    mão.
                   </li>
                   <li>
                     <strong className="text-slate-800">7.</strong> Desative{" "}
@@ -489,7 +491,19 @@ export function SettingsClient({
                     recebendo uma notificação e confira em <strong>Captura</strong>.
                   </li>
                 </ol>
-                <p className="mt-2 rounded-lg bg-slate-50 px-2.5 py-2 text-[10px] leading-relaxed text-slate-500">
+                <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-800">
+                  <strong>Deu “conexão de rede perdida”?</strong> Confira se o <strong>Método</strong>{" "}
+                  está em <strong>POST</strong>, se o corpo é <strong>JSON</strong> com a chave{" "}
+                  <code>text</code>, se o campo <strong>Texto</strong> é a variável{" "}
+                  <strong>Corpo</strong> e se o endereço foi copiado pelo ícone (sem espaços ou
+                  quebras de linha).
+                </p>
+                <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+                  <strong>Filtros:</strong> você pode filtrar por Título, Subtítulo ou Mensagem para
+                  limitar a automação. Cada banco envia o texto de um jeito; se um banco não
+                  aparecer, remova o filtro e teste de novo.
+                </p>
+                <p className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-[10px] leading-relaxed text-slate-500">
                   <strong>Dica:</strong> a automação <strong>Carteira</strong> não recebe o valor
                   do pagamento por aproximação. Para esses casos, use o atalho de captura rápida
                   do Método 2 e digite o valor.
@@ -526,9 +540,11 @@ export function SettingsClient({
                   <li>
                     <strong className="text-slate-800">5.</strong> Toque no <strong>+ verde</strong>{" "}
                     em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
-                    preencha: <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "}
-                    <strong>Texto</strong> = <strong>Texto fornecido</strong> (a variável da ação
-                    “Pedir entrada de texto”). Não digite a notificação à mão.
+                    preencha: <br />
+                    <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "} <br />
+                    <strong>Texto</strong> = toque em <strong>Selecionar Variável</strong> e escolha{" "}
+                    <strong>Texto fornecido</strong> (a resposta da ação “Pedir entrada de texto”).
+                    Não digite a notificação à mão.
                   </li>
                   <li>
                     <strong className="text-slate-800">6.</strong> Abra{" "}
@@ -584,9 +600,10 @@ export function SettingsClient({
                   <li>
                     <strong className="text-slate-800">5.</strong> Toque no <strong>+ verde</strong>{" "}
                     em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
-                    preencha: <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "}
-                    <strong>Texto</strong> = <strong>Entrada do atalho</strong>. Não digite a
-                    notificação à mão: escolha a variável no teclado.
+                    preencha: <br />
+                    <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "} <br />
+                    <strong>Texto</strong> = toque em <strong>Selecionar Variável</strong> e escolha{" "}
+                    <strong>Entrada do atalho</strong>. Não digite a notificação à mão.
                   </li>
                   <li>
                     <strong className="text-slate-800">6.</strong> Faça um teste com um texto e
