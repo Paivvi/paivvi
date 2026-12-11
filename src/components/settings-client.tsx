@@ -448,15 +448,27 @@ export function SettingsClient({
                 acima antes de começar.
               </p>
 
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Método 1 · Automação de notificação
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  O iPhone pode enviar o texto automaticamente quando chega uma notificação. Este
-                  método depende do iOS e do app do banco; se a automação não mostrar o texto, use
-                  o Método 3.
-                </p>
+              <details className="group rounded-xl border border-slate-200 p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-800">
+                      Método 1 · Automação de notificação (recomendado)
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                      O iPhone pode enviar o texto automaticamente quando chega uma notificação. Se a automação não mostrar o texto, use
+                      o Método 3.
+                    </p>
+                  </div>
+                  <svg
+                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </summary>
                 <ol className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-600">
                   <li>
                     <strong className="text-slate-800">1.</strong> Abra{" "}
@@ -478,32 +490,21 @@ export function SettingsClient({
                   </li>
                   <li>
                     <strong className="text-slate-800">5.</strong> Em <strong>Método</strong>,
-                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong> (ou
-                    “Pedir corpo”), deixe <strong>JSON</strong>.
+                    escolha <strong>POST</strong>.
                   </li>
                   <li>
-                    <strong className="text-slate-800">6.</strong> Toque no <strong>+ verde</strong>{" "}
-                    em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
+                    <strong className="text-slate-800">6.</strong>Em <strong>Adicionar novo campo</strong>,{" "}
+                    Toque no <strong>+ verde</strong> em , escolha <strong>Texto</strong> e
                     preencha: <br />
                     <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "} <br />
-                    <strong>Texto</strong> = toque em <strong>Notificação</strong> →{" "}
-                    <strong>Obter</strong> → <strong>Corpo</strong>. Não escolha “Notificação”
-                    inteira: ela abre todos os campos e pode dar erro. Não digite a notificação à
-                    mão.
+                    <strong>Texto</strong> = toque em <strong>Selecionar Variável</strong>,
+                    e escolha <strong>Notificação</strong>.{" "}
                   </li>
                   <li>
-                    <strong className="text-slate-800">7.</strong> Desative{" "}
-                    <strong>Perguntar antes de executar</strong> se o iOS permitir. Faça um teste
+                    <strong className="text-slate-800">7.</strong> Faça um teste
                     recebendo uma notificação e confira em <strong>Captura</strong>.
                   </li>
                 </ol>
-                <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-800">
-                  <strong>Deu “conexão de rede perdida”?</strong> Confira se o <strong>Método</strong>{" "}
-                  está em <strong>POST</strong>, se o corpo é <strong>JSON</strong> com a chave{" "}
-                  <code>text</code>, se o campo <strong>Texto</strong> é a variável{" "}
-                  <strong>Corpo</strong> e se o endereço foi copiado pelo ícone (sem espaços ou
-                  quebras de linha).
-                </p>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
                   <strong>Filtros:</strong> você pode filtrar por Título, Subtítulo ou Mensagem para
                   limitar a automação. Cada banco envia o texto de um jeito; se um banco não
@@ -514,15 +515,28 @@ export function SettingsClient({
                   do pagamento por aproximação. Para esses casos, use o atalho de captura rápida
                   do Método 2 e digite o valor.
                 </p>
-              </div>
+              </details>
 
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Método 2 · Tocar atrás ou Botão de Ação
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  Serve para colar uma notificação rapidinho, sem abrir o app.
-                </p>
+              <details className="group rounded-xl border border-slate-200 p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-800">
+                      Método 2 · Tocar atrás ou Botão de Ação
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                      Serve para colar uma notificação rapidinho, sem abrir o app.
+                    </p>
+                  </div>
+                  <svg
+                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </summary>
                 <ol className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-600">
                   <li>
                     <strong className="text-slate-800">1.</strong> Abra <strong>Atalhos</strong>,
@@ -540,12 +554,11 @@ export function SettingsClient({
                   </li>
                   <li>
                     <strong className="text-slate-800">4.</strong> Em <strong>Método</strong>,
-                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong> (ou
-                    “Pedir corpo”), deixe <strong>JSON</strong>.
+                    escolha <strong>POST</strong>.
                   </li>
                   <li>
-                    <strong className="text-slate-800">5.</strong> Toque no <strong>+ verde</strong>{" "}
-                    em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
+                    <strong className="text-slate-800">5.</strong>Em <strong>Adicionar novo campo</strong>,{" "}
+                    Toque no <strong>+ verde</strong> em , escolha <strong>Texto</strong> e
                     preencha: <br />
                     <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "} <br />
                     <strong>Texto</strong> = toque em <strong>Selecionar Variável</strong> e escolha{" "}
@@ -572,16 +585,29 @@ export function SettingsClient({
                   como atalho na Tela de Início ou em “Abrir URL”. O campo de valor já abre em
                   foco.
                 </p>
-              </div>
+              </details>
 
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Método 3 · Compartilhar o texto
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  Funciona em qualquer app que tenha o botão Compartilhar. É o método mais
-                  compatível.
-                </p>
+              <details className="group rounded-xl border border-slate-200 p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-800">
+                      Método 3 · Compartilhar o texto
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                      Funciona em qualquer app que tenha o botão Compartilhar. É o método mais
+                      compatível.
+                    </p>
+                  </div>
+                  <svg
+                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </summary>
                 <ol className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-600">
                   <li>
                     <strong className="text-slate-800">1.</strong> Abra <strong>Atalhos</strong>{" "}
@@ -600,12 +626,11 @@ export function SettingsClient({
                   </li>
                   <li>
                     <strong className="text-slate-800">4.</strong> Em <strong>Método</strong>,
-                    escolha <strong>POST</strong>. Em <strong>Corpo da solicitação</strong> (ou
-                    “Pedir corpo”), deixe <strong>JSON</strong>.
+                    escolha <strong>POST</strong>.
                   </li>
                   <li>
-                    <strong className="text-slate-800">5.</strong> Toque no <strong>+ verde</strong>{" "}
-                    em <strong>Adicionar novo campo</strong>, escolha <strong>Texto</strong> e
+                    <strong className="text-slate-800">5.</strong>Em <strong>Adicionar novo campo</strong>,{" "}
+                    Toque no <strong>+ verde</strong> em , escolha <strong>Texto</strong> e
                     preencha: <br />
                     <strong>Chave</strong> = <code>text</code> (sem aspas) e{" "} <br />
                     <strong>Texto</strong> = toque em <strong>Selecionar Variável</strong> e escolha{" "}
@@ -617,14 +642,25 @@ export function SettingsClient({
                     <strong>Compartilhar → Paivvi</strong>.
                   </li>
                 </ol>
-              </div>
+              </details>
             </div>
           ) : device === "android" ? (
             <div className="space-y-3">
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Compartilhar direto para o Paivvi (Android)
-                </p>
+              <details className="group rounded-xl border border-slate-200 p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                  <p className="text-xs font-semibold text-slate-800">
+                    Compartilhar direto para o Paivvi (Android)
+                  </p>
+                  <svg
+                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </summary>
                 <ol className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-600">
                   <li>
                     <strong className="text-slate-800">1.</strong> Instale o Paivvi pelo Chrome
@@ -644,11 +680,22 @@ export function SettingsClient({
                     <strong>Salvar</strong>.
                   </li>
                 </ol>
-              </div>
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  Tasker + AutoNotification (mais automático)
-                </p>
+              </details>
+              <details className="group rounded-xl border border-slate-200 p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                  <p className="text-xs font-semibold text-slate-800">
+                    Tasker + AutoNotification (mais automático)
+                  </p>
+                  <svg
+                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </summary>
                 <ol className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-slate-600">
                   <li>
                     <strong className="text-slate-800">1.</strong> Instale <strong>Tasker</strong> e{" "}
@@ -669,11 +716,22 @@ export function SettingsClient({
                     <strong>Captura</strong> para você revisar e salvar.
                   </li>
                 </ol>
-              </div>
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-semibold text-slate-800">
-                  MacroDroid ou HTTP Shortcuts (mais simples)
-                </p>
+              </details>
+              <details className="group rounded-xl border border-slate-200 p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                  <p className="text-xs font-semibold text-slate-800">
+                    MacroDroid ou HTTP Shortcuts (mais simples)
+                  </p>
+                  <svg
+                    className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </summary>
                 <ol className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-600">
                   <li>
                     <strong className="text-slate-800">1.</strong> Instale o{" "}
@@ -696,7 +754,7 @@ export function SettingsClient({
                     endereço acima com <code>&amp;text=...</code> no final.
                   </li>
                 </ol>
-              </div>
+              </details>
             </div>
           ) : (
             <p className="text-xs leading-relaxed text-slate-600">
