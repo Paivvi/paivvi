@@ -20,10 +20,17 @@ export default async function CardsPage({
   const month = /^\d{4}-\d{2}$/.test(params.mes ?? "")
     ? String(params.mes)
     : monthOf(todayISO());
-  const [overview, { methods }] = await Promise.all([
+  const [overview, { categories, accounts, methods }] = await Promise.all([
     getCardOverview(user.dataUserId, month),
     getLookups(user.dataUserId),
   ]);
 
-  return <CardsClient overview={overview} methods={methods} />;
+  return (
+    <CardsClient
+      overview={overview}
+      categories={categories}
+      accounts={accounts}
+      methods={methods}
+    />
+  );
 }

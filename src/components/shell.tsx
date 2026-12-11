@@ -4,11 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import {
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/cn";
 import { DueTodayBanner } from "@/components/due-today-banner";
 import { InboxBadge } from "@/components/inbox-badge";
-import { NAV_ITEMS, parseMobileNav } from "@/lib/nav";
+import { MAX_MOBILE_NAV, NAV_ITEMS, parseMobileNav } from "@/lib/nav";
 import type { DueToday } from "@/lib/types";
 
 const MIN_WIDTH = 210;
@@ -79,12 +86,14 @@ export function Shell({
   const [collapsed, setCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const mobileItems = parseMobileNav(
     mobileNav ? JSON.stringify(mobileNav) : null
   )
     .map((href) => NAV_ITEMS.find((item) => item.href === href))
     .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item));
+  const compactMobileNav = mobileItems.length >= MAX_MOBILE_NAV;
 
   useEffect(() => {
     const savedWidth = Number(window.localStorage.getItem("paivvi.sidebar.width"));
@@ -124,6 +133,24 @@ export function Shell({
       window.removeEventListener("pointercancel", onUp);
     };
   }, [dragging]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [mobileMenuOpen]);
 
   async function logout() {
     setLoggingOut(true);
@@ -313,17 +340,29 @@ export function Shell({
       </aside>
 
       <header className="safe-top sticky top-0 z-20 flex items-center justify-between gap-3 rounded-b-2xl border-b border-brand-600/40 bg-brand-500 px-4 py-2 md:hidden">
-        <Link href="/" aria-label="Paivvi — Início">
-          <Image
-            src="/brand/paivvi-logo-white.png"
-            alt="Paivvi"
-            width={1324}
-            height={561}
-            priority
-            className="h-12 w-auto"
-          />
-        </Link>
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="rounded-xl p-2 text-brand-950/80 transition hover:bg-white/20 hover:text-brand-950"
+            aria-label="Abrir menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-main-menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Link href="/" aria-label="Paivvi — Início" className="min-w-0">
+            <Image
+              src="/brand/paivvi-logo-white.png"
+              alt="Paivvi"
+              width={1324}
+              height={561}
+              priority
+              className="h-10 w-auto"
+            />
+          </Link>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/config"
             className="rounded-full p-1.5 text-brand-950/75 transition hover:bg-white/20 hover:text-brand-950"
@@ -366,21 +405,23 @@ export function Shell({
                   key={item.href}
                   href={item.href}
                   prefetch={false}
-                  className="flex flex-col items-center gap-1"
+                  className="flex min-w-0 flex-col items-center gap-1"
                   aria-label={item.label}
                 >
                   <span
                     className={cn(
-                      "relative -mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500 text-brand-950 shadow-lg shadow-brand-500/30 ring-4 ring-brand-50 transition",
+                      "relative -mt-6 flex items-center justify-center rounded-2xl bg-brand-500 text-brand-950 shadow-lg shadow-brand-500/30 ring-4 ring-brand-50 transition",
+                      compactMobileNav ? "h-12 w-12" : "h-14 w-14",
                       active && "shadow-[0_0_28px_rgba(86,196,200,0.75)]"
                     )}
                   >
-                    <Icon className="h-6 w-6" />
+                    <Icon className={compactMobileNav ? "h-5 w-5" : "h-6 w-6"} />
                     <InboxBadge initialCount={pendingInbox} variant="dot" />
                   </span>
                   <span
                     className={cn(
-                      "text-[10px] font-medium",
+                      "w-full truncate text-center font-medium",
+                      compactMobileNav ? "text-[9px]" : "text-[10px]",
                       active ? "text-brand-800" : "text-slate-500"
                     )}
                   >
@@ -395,7 +436,7 @@ export function Shell({
                 href={item.href}
                 prefetch={item.href === "/captura" ? false : undefined}
                 className={cn(
-                  "relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-medium transition",
+                  "relative flex min-w-0 flex-col items-center gap-1 rounded-xl py-1.5 font-medium transition",
                   active
                     ? "bg-brand-50/80 text-brand-800"
                     : "text-slate-500 hover:bg-brand-50/60"
@@ -411,12 +452,114 @@ export function Shell({
                       "drop-shadow-[0_0_6px_rgba(86,196,200,0.95)]"
                   )}
                 />
-                <span>{item.shortLabel ?? item.label}</span>
+                <span
+                  className={cn(
+                    "w-full truncate text-center",
+                    compactMobileNav ? "text-[9px]" : "text-[10px]"
+                  )}
+                >
+                  {item.shortLabel ?? item.label}
+                </span>
               </Link>
             );
           })}
         </div>
       </nav>
+
+      {mobileMenuOpen ? (
+        <div
+          id="mobile-main-menu"
+          className="fixed inset-0 z-50 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu principal"
+        >
+          <button
+            type="button"
+            className="absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Fechar menu"
+          />
+          <div className="safe-top safe-bottom absolute inset-y-0 left-0 flex w-[86%] max-w-xs flex-col rounded-r-3xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Paivvi — Início"
+                className="min-w-0"
+              >
+                <Image
+                  src="/brand/paivvi-logo.png"
+                  alt="Paivvi"
+                  width={1324}
+                  height={561}
+                  className="h-10 w-auto object-contain object-left"
+                />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Fechar menu"
+                autoFocus
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    prefetch={item.href === "/captura" ? false : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                      active
+                        ? "bg-brand-50 text-brand-800"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-800"
+                    )}
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.href === "/captura" ? (
+                      <InboxBadge initialCount={pendingInbox} />
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="border-t border-slate-100 p-3">
+              <Link
+                href="/config"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-slate-100"
+              >
+                <UserAvatar name={user.name} src={user.avatarUrl} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-slate-800">{user.name}</p>
+                  <p className="truncate text-[11px] text-slate-500">{user.email}</p>
+                </div>
+                <Settings className="h-4 w-4 shrink-0 text-slate-400" />
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                disabled={loggingOut}
+                className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+              >
+                <LogOut className="h-4 w-4" />
+                Sair
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

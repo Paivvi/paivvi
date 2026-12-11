@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { NAV_ITEMS } from "@/lib/nav";
+import { MAX_MOBILE_NAV, NAV_ITEMS } from "@/lib/nav";
 
 export async function PATCH(request: Request) {
   const user = await getCurrentUser();
@@ -16,13 +16,20 @@ export async function PATCH(request: Request) {
   const hrefs = body.mobile_nav.filter(
     (item): item is string => typeof item === "string" && valid.has(item)
   );
-  if (hrefs.length === 0) {
+  const unique = Array.from(new Set(hrefs));
+  if (unique.length === 0) {
     return NextResponse.json({ error: "Escolha pelo menos uma seção." }, { status: 400 });
+  }
+  if (unique.length > MAX_MOBILE_NAV) {
+    return NextResponse.json(
+      { error: `Escolha no máximo ${MAX_MOBILE_NAV} seções para a barra inferior.` },
+      { status: 400 }
+    );
   }
 
   await getDb()
     .prepare("UPDATE users SET mobile_nav = ? WHERE id = ?")
-    .run(JSON.stringify(Array.from(new Set(hrefs))), user.authId);
+    .run(JSON.stringify(unique), user.authId);
 
   return NextResponse.json({ ok: true });
 }

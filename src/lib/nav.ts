@@ -30,6 +30,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/config", label: "Ajustes", icon: Settings },
 ];
 
+export const MAX_MOBILE_NAV = 7;
+
 export const DEFAULT_MOBILE_NAV = ["/", "/receitas", "/captura", "/despesas", "/cartoes", "/contas"];
 
 export function parseMobileNav(value: string | null | undefined): string[] {
@@ -39,7 +41,8 @@ export function parseMobileNav(value: string | null | undefined): string[] {
     if (!Array.isArray(parsed)) return DEFAULT_MOBILE_NAV;
     const valid = new Set(NAV_ITEMS.map((item) => item.href));
     const hrefs = parsed.filter((item): item is string => typeof item === "string" && valid.has(item));
-    return hrefs.length ? Array.from(new Set(hrefs)) : DEFAULT_MOBILE_NAV;
+    const unique = Array.from(new Set(hrefs)).slice(0, MAX_MOBILE_NAV);
+    return unique.length ? unique : DEFAULT_MOBILE_NAV;
   } catch {
     return DEFAULT_MOBILE_NAV;
   }

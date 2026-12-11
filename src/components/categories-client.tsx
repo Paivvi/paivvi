@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
@@ -30,7 +30,6 @@ function ColorPicker({
   large?: boolean;
 }) {
   const size = large ? "h-7 w-7" : "h-6 w-6";
-  const paletteRest = PALETTE.filter((preset) => !usedColors.includes(preset));
   const isCustom = !usedColors.includes(color) && !PALETTE.includes(color);
 
   const swatch = (preset: string) => (
@@ -51,7 +50,7 @@ function ColorPicker({
       {usedColors.length > 0 ? (
         <div>
           <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            Cores usadas
+            Cores usadas fora da paleta
           </span>
           <div className="mt-1 flex flex-wrap gap-1.5">{usedColors.map(swatch)}</div>
         </div>
@@ -61,7 +60,7 @@ function ColorPicker({
           Paleta
         </span>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          {paletteRest.map(swatch)}
+          {PALETTE.map(swatch)}
           <label
             className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2 text-[10px] font-semibold transition ${
               isCustom
@@ -85,7 +84,8 @@ function ColorPicker({
         </div>
       </div>
       <p className="text-[10px] leading-relaxed text-slate-400">
-        A cor escolhida fica salva em “Cores usadas” para reaproveitar em outras categorias.
+        Cores fora da paleta que ainda estão em uso aparecem em “Cores usadas”. Quando nenhuma
+        categoria usa, elas somem automaticamente.
       </p>
     </div>
   );
@@ -97,14 +97,12 @@ function CategorySection({
   subtitle,
   items,
   usedColors,
-  onColorUsed,
 }: {
   type: TxType;
   title: string;
   subtitle: string;
   items: Category[];
   usedColors: string[];
-  onColorUsed: (color: string) => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -131,7 +129,6 @@ function CategorySection({
         setError(data.error ?? "Não foi possível criar.");
         return;
       }
-      onColorUsed(color);
       setName("");
       router.refresh();
     } finally {
@@ -149,7 +146,6 @@ function CategorySection({
         body: JSON.stringify({ name: editName, color: editColor }),
       });
       if (res.ok) {
-        onColorUsed(editColor);
         setEditing(null);
         router.refresh();
       }
@@ -329,43 +325,8 @@ function CategorySection({
 
 export function CategoriesClient({ categories }: { categories: Category[] }) {
   const router = useRouter();
-  const [recentColors, setRecentColors] = useState<string[]>([]);
   const [addingDefaults, setAddingDefaults] = useState(false);
   const [defaultsMessage, setDefaultsMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("paivvi_recent_colors");
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as unknown;
-      if (!Array.isArray(parsed)) return;
-      setRecentColors(
-        parsed
-          .filter((item): item is string => typeof item === "string" && HEX_COLOR.test(item))
-          .map((item) => item.toLowerCase())
-          .slice(0, 36)
-      );
-    } catch {
-      // localStorage pode estar bloqueado; segue com a paleta fixa.
-    }
-  }, []);
-
-  function rememberColor(color: string) {
-    if (!HEX_COLOR.test(color)) return;
-    setRecentColors((current) => {
-      const normalized = color.toLowerCase();
-      const next = [
-        normalized,
-        ...current.filter((item) => item.toLowerCase() !== normalized),
-      ].slice(0, 36);
-      try {
-        window.localStorage.setItem("paivvi_recent_colors", JSON.stringify(next));
-      } catch {
-        // ignora
-      }
-      return next;
-    });
-  }
 
   async function addDefaults() {
     setAddingDefaults(true);
@@ -392,14 +353,15 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
   }
 
   const usedColors = Array.from(
-    new Set([
-      ...categories
+    new Set(
+      categories
         .map((category) => category.color)
         .filter((color): color is string => typeof color === "string" && HEX_COLOR.test(color))
-        .map((color) => color.toLowerCase()),
-      ...recentColors.map((color) => color.toLowerCase()),
-    ])
-  );
+        .map((color) => color.toLowerCase())
+    )
+  )
+    .filter((color) => !PALETTE.includes(color))
+    .sort((a, b) => a.localeCompare(b));
 
   return (
     <div className="space-y-4">
@@ -435,7 +397,6 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
           subtitle="Para onde o dinheiro vai"
           items={categories.filter((category) => category.type === "despesa")}
           usedColors={usedColors}
-          onColorUsed={rememberColor}
         />
         <CategorySection
           type="receita"
@@ -443,7 +404,6 @@ export function CategoriesClient({ categories }: { categories: Category[] }) {
           subtitle="De onde o dinheiro vem"
           items={categories.filter((category) => category.type === "receita")}
           usedColors={usedColors}
-          onColorUsed={rememberColor}
         />
       </div>
 

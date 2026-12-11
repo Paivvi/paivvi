@@ -8,20 +8,38 @@ import {
   ChevronRight,
   CreditCard,
   Loader2,
+  Pencil,
   ReceiptText,
   Settings2,
 } from "lucide-react";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal } from "@/components/ui";
+import { TransactionModal } from "@/components/transaction-modal";
 import { addMonths, formatBR, monthLabelLong } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { isCashMethod } from "@/lib/payment-methods";
-import type { CardOverview, PaymentMethod, TransactionView } from "@/lib/types";
+import type {
+  Account,
+  CardOverview,
+  Category,
+  PaymentMethod,
+  TransactionView,
+} from "@/lib/types";
+
+type CardGroup = {
+  methodId: string;
+  methodName: string;
+  items: TransactionView[];
+};
 
 export function CardsClient({
   overview,
+  categories,
+  accounts,
   methods,
 }: {
   overview: CardOverview;
+  categories: Category[];
+  accounts: Account[];
   methods: PaymentMethod[];
 }) {
   const router = useRouter();
@@ -32,6 +50,7 @@ export function CardsClient({
   const [configDue, setConfigDue] = useState("");
   const [configBusy, setConfigBusy] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<TransactionView | null>(null);
 
   function goMonth(month: string) {
     router.push(`/cartoes?mes=${month}`);
@@ -126,13 +145,37 @@ export function CardsClient({
     }
   }
 
-  const byMethod = new Map<string, TransactionView[]>();
+  const groupMap = new Map<string, CardGroup>();
   for (const tx of overview.transactions) {
     const key = tx.method_id ?? "sem";
-    const list = byMethod.get(key) ?? [];
-    list.push(tx);
-    byMethod.set(key, list);
+    const group = groupMap.get(key);
+    if (group) {
+      group.items.push(tx);
+    } else {
+      groupMap.set(key, {
+        methodId: key,
+        methodName: tx.method_name ?? "Sem cartão",
+        items: [tx],
+      });
+    }
   }
+
+  const cardOrder = new Map(
+    overview.cards.map((card, index) => [card.method.id, index])
+  );
+  const groups = Array.from(groupMap.values())
+    .map((group) => ({
+      ...group,
+      items: [...group.items].sort(
+        (a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at)
+      ),
+      total: group.items.reduce((acc, tx) => acc + tx.amount_cents, 0),
+    }))
+    .sort((a, b) => {
+      const aIndex = cardOrder.get(a.methodId) ?? Number.MAX_SAFE_INTEGER;
+      const bIndex = cardOrder.get(b.methodId) ?? Number.MAX_SAFE_INTEGER;
+      return aIndex - bIndex || a.methodName.localeCompare(b.methodName);
+    });
 
   return (
     <div className="space-y-4">
@@ -267,7 +310,7 @@ export function CardsClient({
         <Card className="overflow-hidden">
           <CardHeader
             title="Lançamentos dos cartões"
-            subtitle={`Despesas de ${monthLabelLong(overview.month)}`}
+            subtitle={`Despesas de ${monthLabelLong(overview.month)} · agrupadas por cartão e ordenadas por data`}
             action={<Badge tone="brand">{overview.transactions.length}</Badge>}
           />
           <div className="hidden overflow-x-auto md:block">
@@ -276,62 +319,113 @@ export function CardsClient({
                 <tr className="border-y border-slate-100 text-left text-[10px] uppercase tracking-wider text-slate-500">
                   <th className="px-5 py-3 font-medium">Data</th>
                   <th className="px-3 py-3 font-medium">Descrição</th>
-                  <th className="px-3 py-3 font-medium">Cartão</th>
                   <th className="px-3 py-3 font-medium">Categoria</th>
                   <th className="px-3 py-3 font-medium">Status</th>
                   <th className="px-5 py-3 text-right font-medium">Valor</th>
+                  <th className="px-3 py-3 text-right font-medium">Editar</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {overview.transactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">
-                      {formatBR(tx.date)}
-                    </td>
-                    <td className="max-w-[280px] truncate px-3 py-3 font-medium text-slate-800">
-                      {tx.description || tx.category_name || "Despesa"}
-                    </td>
-                    <td className="px-3 py-3 text-xs text-slate-600">{tx.method_name ?? "—"}</td>
-                    <td className="px-3 py-3 text-xs text-slate-500">
-                      {tx.category_name ?? "—"}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge tone={tx.status === "confirmado" ? "brand" : "amber"}>
-                        {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
-                      </Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-slate-900">
-                      {formatBRL(tx.amount_cents)}
+              {groups.map((group) => (
+                <tbody key={group.methodId} className="divide-y divide-slate-100">
+                  <tr className="bg-slate-50/80">
+                    <td colSpan={6} className="px-5 py-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+                          <CreditCard className="h-3.5 w-3.5 text-brand-700" />
+                          {group.methodName}
+                          <span className="font-normal text-slate-500">
+                            · {group.items.length} lançamento
+                            {group.items.length === 1 ? "" : "s"}
+                          </span>
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-700">
+                          {formatBRL(group.total)}
+                        </span>
+                      </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
+                  {group.items.map((tx) => (
+                    <tr key={tx.id} className="hover:bg-slate-50/70">
+                      <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">
+                        {formatBR(tx.date)}
+                      </td>
+                      <td className="max-w-[280px] truncate px-3 py-3 font-medium text-slate-800">
+                        {tx.description || tx.category_name || "Despesa"}
+                      </td>
+                      <td className="px-3 py-3 text-xs text-slate-500">
+                        {tx.category_name ?? "—"}
+                      </td>
+                      <td className="px-3 py-3">
+                        <Badge tone={tx.status === "confirmado" ? "brand" : "amber"}>
+                          {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
+                        </Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-slate-900">
+                        {formatBRL(tx.amount_cents)}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Editar ${tx.description || "lançamento"}`}
+                          onClick={() => setEditing(tx)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </div>
 
-          <ul className="divide-y divide-slate-100 md:hidden">
-            {overview.transactions.map((tx) => (
-              <li key={tx.id} className="flex items-start gap-3 p-4">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-800">
-                    {tx.description || tx.category_name || "Despesa"}
-                  </p>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                    {formatBR(tx.date)} · {tx.method_name ?? "cartão"} ·{" "}
-                    {tx.category_name ?? "Sem categoria"}
-                  </p>
+          <div className="divide-y divide-slate-100 md:hidden">
+            {groups.map((group) => (
+              <div key={group.methodId}>
+                <div className="flex items-center justify-between gap-2 bg-slate-50/80 px-4 py-2">
+                  <span className="inline-flex min-w-0 items-center gap-2 text-[11px] font-semibold text-slate-700">
+                    <CreditCard className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+                    <span className="truncate">{group.methodName}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] font-semibold text-slate-700">
+                    {formatBRL(group.total)}
+                  </span>
                 </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {formatBRL(tx.amount_cents)}
-                  </p>
-                  <p className="text-[10px] text-slate-500">
-                    {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
-                  </p>
-                </div>
-              </li>
+                <ul className="divide-y divide-slate-100">
+                  {group.items.map((tx) => (
+                    <li key={tx.id} className="flex items-start gap-3 p-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-800">
+                          {tx.description || tx.category_name || "Despesa"}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                          {formatBR(tx.date)} · {tx.category_name ?? "Sem categoria"}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm font-semibold text-slate-900">
+                          {formatBRL(tx.amount_cents)}
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {tx.status === "confirmado" ? "Confirmado" : "Previsto"}
+                        </p>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="ml-auto mt-0.5 h-8 w-8"
+                          aria-label={`Editar ${tx.description || "lançamento"}`}
+                          onClick={() => setEditing(tx)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </Card>
       ) : null}
 
@@ -405,7 +499,7 @@ export function CardsClient({
         </ul>
       </Card>
 
-      {byMethod.size > 0 ? (
+      {groups.length > 0 ? (
         <p className="px-1 text-[11px] leading-relaxed text-slate-500">
           A fatura usa o dia de fechamento do cartão: compras até o fechamento entram na fatura do
           mês; depois dele, vão para a fatura seguinte. O vencimento aparece na fatura
@@ -477,6 +571,15 @@ export function CardsClient({
           </div>
         </div>
       </Modal>
+
+      <TransactionModal
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        categories={categories}
+        accounts={accounts}
+        methods={methods}
+        initial={editing}
+      />
     </div>
   );
 }

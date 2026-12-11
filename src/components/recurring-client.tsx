@@ -91,6 +91,13 @@ export function RecurringClient({
   const income = rules.filter((rule) => rule.type === "receita");
   const expenses = rules.filter((rule) => rule.type === "despesa");
   const activeRules = rules.filter((rule) => rule.active === 1);
+  const activeIncomeTotal = income
+    .filter((rule) => rule.active === 1)
+    .reduce((acc, rule) => acc + rule.amount_cents, 0);
+  const activeExpenseTotal = expenses
+    .filter((rule) => rule.active === 1)
+    .reduce((acc, rule) => acc + rule.amount_cents, 0);
+  const activeBalance = activeIncomeTotal - activeExpenseTotal;
   const launchYear = launchMonth.slice(0, 4);
   const launchMonthNumber = launchMonth.slice(5, 7);
   const baseYear = Number(todayISO().slice(0, 4));
@@ -329,6 +336,55 @@ export function RecurringClient({
         <div className="rounded-xl border border-brand-100 bg-brand-50 px-3 py-2 text-xs font-medium text-brand-900">
           {launchResult}
         </div>
+      ) : null}
+
+      {rules.length > 0 ? (
+        <Card className="p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+                <Repeat2 className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-slate-800">Resumo das recorrências</p>
+                <p className="text-[11px] text-slate-500">
+                  {activeRules.length} conta{activeRules.length === 1 ? "" : "s"} ativa
+                  {activeRules.length === 1 ? "" : "s"} · valores mensais
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-2 py-2 sm:min-w-[360px] sm:bg-transparent sm:p-0">
+              <div className="text-center sm:text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Receitas
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-brand-700 sm:text-sm">
+                  {formatBRL(activeIncomeTotal)}
+                </p>
+              </div>
+              <div className="border-x border-slate-200 text-center sm:border-0 sm:text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Despesas
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-rose-600 sm:text-sm">
+                  {formatBRL(activeExpenseTotal)}
+                </p>
+              </div>
+              <div className="text-center sm:text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Sobra
+                </p>
+                <p
+                  className={`mt-0.5 text-xs font-semibold sm:text-sm ${
+                    activeBalance >= 0 ? "text-brand-700" : "text-rose-600"
+                  }`}
+                >
+                  {formatBRL(activeBalance)}
+                </p>
+              </div>
+            </div>
+          </div>
+        </Card>
       ) : null}
 
       {rules.length === 0 ? (

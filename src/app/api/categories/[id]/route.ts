@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
-import { normalizeHexColor } from "@/lib/defaults";
+import { normalizeHexColor, PALETTE } from "@/lib/defaults";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -24,7 +24,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (!name) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
   const color =
     body.color !== undefined
-      ? normalizeHexColor(body.color, existing.color ?? "#64748b")
+      ? normalizeHexColor(body.color, existing.color ?? PALETTE[0])
       : existing.color;
 
   await db

@@ -24,7 +24,7 @@ import {
 import { Button, Card, CardHeader, Field, Modal } from "@/components/ui";
 import { FamilyCard } from "@/components/family-card";
 import { NotificationsCard } from "@/components/notifications-card";
-import { NAV_ITEMS } from "@/lib/nav";
+import { MAX_MOBILE_NAV, NAV_ITEMS } from "@/lib/nav";
 import { useDevice } from "@/lib/use-device";
 import type { FamilyOverview } from "@/lib/types";
 
@@ -101,7 +101,9 @@ export function SettingsClient({
   const [avatarPreview, setAvatarPreview] = useState<string | null>(avatarUrl);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
-  const [mobileOrder, setMobileOrder] = useState<string[]>(mobileNav);
+  const [mobileOrder, setMobileOrder] = useState<string[]>(
+    mobileNav.slice(0, MAX_MOBILE_NAV)
+  );
   const [mobileSaving, setMobileSaving] = useState(false);
   const [mobileSaved, setMobileSaved] = useState(false);
   const [form, setForm] = useState({
@@ -258,7 +260,10 @@ export function SettingsClient({
   }
 
   function addMobile(href: string) {
-    setMobileOrder((current) => (current.includes(href) ? current : [...current, href]));
+    setMobileOrder((current) => {
+      if (current.includes(href) || current.length >= MAX_MOBILE_NAV) return current;
+      return [...current, href];
+    });
   }
 
   async function saveMobileNav() {
@@ -289,6 +294,7 @@ export function SettingsClient({
     .map((href) => NAV_ITEMS.find((item) => item.href === href))
     .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item));
   const availableMobile = NAV_ITEMS.filter((item) => !mobileOrder.includes(item.href));
+  const mobileLimitReached = selectedMobile.length >= MAX_MOBILE_NAV;
   const isMobileDevice = device === "android" || device === "ios";
 
   return (
@@ -718,7 +724,7 @@ export function SettingsClient({
         <Card>
           <CardHeader
             title="Barra inferior do celular"
-            subtitle="Escolha as seções e a ordem dos atalhos"
+            subtitle={`Escolha até ${MAX_MOBILE_NAV} seções e a ordem dos atalhos`}
             action={<Smartphone className="h-4 w-4 text-slate-500" />}
           />
         <div className="space-y-3 p-5 pt-4">
@@ -779,7 +785,8 @@ export function SettingsClient({
                       key={item.href}
                       type="button"
                       onClick={() => addMobile(item.href)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50"
+                      disabled={mobileLimitReached}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Icon className="h-3.5 w-3.5" />
                       {item.label}
@@ -787,6 +794,14 @@ export function SettingsClient({
                   );
                 })}
               </div>
+              {mobileLimitReached ? (
+                <p className="mt-2 text-[11px] text-amber-700">
+                  Limite de {MAX_MOBILE_NAV} seções atingido. Remova uma para adicionar outra.
+                </p>
+              ) : null}
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                Todas as seções continuam disponíveis no menu do celular.
+              </p>
             </div>
           ) : null}
 
@@ -804,8 +819,8 @@ export function SettingsClient({
             ) : null}
             <span className="text-[11px] text-slate-500">
               {selectedMobile.length === 1
-                ? "1 seção na barra."
-                : `${selectedMobile.length} seções na barra.`}
+                ? `1 de ${MAX_MOBILE_NAV} seção na barra.`
+                : `${selectedMobile.length} de ${MAX_MOBILE_NAV} seções na barra.`}
             </span>
           </div>
         </div>
