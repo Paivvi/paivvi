@@ -16,6 +16,7 @@ import {
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal } from "@/components/ui";
 import { monthLabelLong, todayISO } from "@/lib/dates";
 import { centsToInput, formatBRL, parseMoneyToCents } from "@/lib/money";
+import { defaultExpenseMethodId, expenseMethods } from "@/lib/payment-methods";
 import type {
   Account,
   Category,
@@ -86,6 +87,7 @@ export function RecurringClient({
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [launchResult, setLaunchResult] = useState<string | null>(null);
 
+  const availableMethods = expenseMethods(methods, draft.method_id || null);
   const income = rules.filter((rule) => rule.type === "receita");
   const expenses = rules.filter((rule) => rule.type === "despesa");
   const activeRules = rules.filter((rule) => rule.active === 1);
@@ -96,7 +98,10 @@ export function RecurringClient({
 
   function openNew(type: TxType) {
     setEditing(null);
-    setDraft(emptyDraft(type));
+    setDraft({
+      ...emptyDraft(type),
+      method_id: type === "despesa" ? defaultExpenseMethodId(methods) : "",
+    });
     setError(null);
     setOpen(true);
   }
@@ -379,7 +384,13 @@ export function RecurringClient({
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
             <button
               type="button"
-              onClick={() => setDraft((current) => ({ ...current, type: "despesa", method_id: "" }))}
+              onClick={() =>
+                setDraft((current) => ({
+                  ...current,
+                  type: "despesa",
+                  method_id: defaultExpenseMethodId(methods),
+                }))
+              }
               className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
                 draft.type === "despesa"
                   ? "bg-white text-rose-600 shadow-sm"
@@ -484,7 +495,7 @@ export function RecurringClient({
                   }
                 >
                   <option value="">Sem forma</option>
-                  {methods.map((method) => (
+                  {availableMethods.map((method) => (
                     <option key={method.id} value={method.id}>
                       {method.name}
                     </option>

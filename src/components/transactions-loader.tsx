@@ -18,7 +18,6 @@ export async function TransactionsLoader({
   const active = {
     categories: lookups.categories.filter((item) => item.archived === 0),
     accounts: lookups.accounts.filter((item) => item.archived === 0),
-    methods: lookups.methods.filter((item) => item.archived === 0),
   };
 
   return (
@@ -26,7 +25,7 @@ export async function TransactionsLoader({
       transactions={transactions}
       categories={active.categories}
       accounts={active.accounts}
-      methods={active.methods}
+      methods={lookups.methods}
       lookupCategories={lookups.categories}
       lookupAccounts={lookups.accounts}
       lookupMethods={lookups.methods}

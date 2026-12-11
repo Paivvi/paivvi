@@ -6,6 +6,8 @@ import { getPendingInbox } from "@/lib/queries";
 import { parseCapture } from "@/lib/parse-capture";
 import type { SessionUser } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 async function resolveUser(request: Request): Promise<SessionUser | null> {
   const session = await getCurrentUser();
   if (session) return session;
@@ -20,6 +22,12 @@ async function resolveUser(request: Request): Promise<SessionUser | null> {
 
 async function createCapture(user: SessionUser, text: string) {
   const parsed = parseCapture(text);
+
+  // Notificações sem valor (marketing, lembretes etc.) não viram captura.
+  if (parsed.amount_cents === null || parsed.amount_cents <= 0) {
+    return { id: null, parsed, ignored: true as const };
+  }
+
   const id = crypto.randomUUID();
   await getDb()
     .prepare(
@@ -28,7 +36,7 @@ async function createCapture(user: SessionUser, text: string) {
     .run(id, user.dataUserId, parsed.raw_text, parsed.amount_cents, parsed.type, parsed.date);
 
   revalidateData(CACHE_TAGS.inbox);
-  return { id, parsed };
+  return { id, parsed, ignored: false as const };
 }
 
 function textFromRequest(body: Record<string, unknown> | null): string {

@@ -19,6 +19,7 @@ import { cardInvoiceFor, cardInvoiceLabel } from "@/lib/cards";
 import { formatBR, todayISO } from "@/lib/dates";
 import { centsToInput, formatBRL, parseMoneyToCents } from "@/lib/money";
 import { parseCapture } from "@/lib/parse-capture";
+import { defaultExpenseMethodId, expenseMethods } from "@/lib/payment-methods";
 import type {
   Account,
   Category,
@@ -75,6 +76,7 @@ export function CaptureClient({
   const router = useRouter();
   const amountRef = useRef<HTMLInputElement>(null);
   const startedRef = useRef(false);
+  const removedRef = useRef<Set<string>>(new Set());
 
   const [type, setType] = useState<TxType>("despesa");
   const [amount, setAmount] = useState("");
@@ -82,7 +84,7 @@ export function CaptureClient({
   const [date, setDate] = useState(todayISO());
   const [categoryId, setCategoryId] = useState("");
   const [accountId, setAccountId] = useState("");
-  const [methodId, setMethodId] = useState("");
+  const [methodId, setMethodId] = useState(() => defaultExpenseMethodId(methods));
   const [status, setStatus] = useState<TxStatus>("confirmado");
 
   const [pasteText, setPasteText] = useState(initialText);
@@ -106,9 +108,45 @@ export function CaptureClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadInbox() {
+      try {
+        const res = await fetch("/api/inbox", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => null)) as { items?: InboxItem[] } | null;
+        if (active && Array.isArray(data?.items)) {
+          setItems(data.items.filter((item) => !removedRef.current.has(item.id)));
+        }
+      } catch {
+        // Mantém a lista atual se a rede falhar.
+      }
+    }
+
+    void loadInbox();
+    const onFocus = () => void loadInbox();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void loadInbox();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadInbox();
+    }, 30_000);
+
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
+    };
+  }, []);
+
   const typeCategories = categories.filter((category) => category.type === type);
+  const availableMethods = expenseMethods(methods);
   const selectedMethod = type === "despesa"
-    ? methods.find((method) => method.id === methodId)
+    ? availableMethods.find((method) => method.id === methodId)
     : null;
   const cardInvoice =
     selectedMethod && selectedMethod.is_credit_card === 1
@@ -117,7 +155,11 @@ export function CaptureClient({
 
   function changeType(next: TxType) {
     setType(next);
-    if (next === "receita") setMethodId("");
+    if (next === "receita") {
+      setMethodId("");
+    } else {
+      setMethodId((current) => current || defaultExpenseMethodId(methods));
+    }
     const current = categories.find((category) => category.id === categoryId);
     if (current && current.type !== next) setCategoryId("");
   }
@@ -131,6 +173,22 @@ export function CaptureClient({
       amountRef.current?.focus();
       return;
     }
+    if (!description.trim()) {
+      setError("Informe a descrição.");
+      return;
+    }
+    if (!date) {
+      setError("Informe a data.");
+      return;
+    }
+    if (!accountId) {
+      setError("Escolha a conta.");
+      return;
+    }
+    if (type === "despesa" && !methodId) {
+      setError("Escolha a forma de pagamento.");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -141,7 +199,7 @@ export function CaptureClient({
           type,
           amount: centsToInput(cents),
           date,
-          description,
+          description: description.trim(),
           category_id: categoryId || null,
           account_id: accountId || null,
           method_id: type === "despesa" ? methodId || null : null,
@@ -164,6 +222,7 @@ export function CaptureClient({
             body: JSON.stringify({ action: "resolve" }),
           });
           if (resolveRes.ok) {
+            removedRef.current.add(reviewed);
             setItems((current) => current.filter((entry) => entry.id !== reviewed));
             setReviewingId((current) => (current === reviewed ? null : current));
           }
@@ -207,36 +266,14 @@ export function CaptureClient({
     if (account) setAccountId(account.id);
 
     if (nextType === "despesa") {
-      const method = matchMethod(methods, text);
-      if (method) setMethodId(method.id);
+      const method = matchMethod(availableMethods, text);
+      setMethodId(method?.id ?? defaultExpenseMethodId(methods));
     } else {
       setMethodId("");
     }
 
     setError(null);
     amountRef.current?.focus();
-  }
-
-  async function accept(item: InboxItem) {
-    setBusyItem(item.id);
-    setError(null);
-    try {
-      const res = await fetch(`/api/inbox/${item.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "accept" }),
-      });
-      if (!res.ok) {
-        setError("Não foi possível adicionar a captura.");
-        return;
-      }
-      if (reviewingId === item.id) setReviewingId(null);
-      setItems((current) => current.filter((entry) => entry.id !== item.id));
-      notifyInboxChanged();
-      router.refresh();
-    } finally {
-      setBusyItem(null);
-    }
   }
 
   async function discard(item: InboxItem) {
@@ -248,6 +285,7 @@ export function CaptureClient({
         body: JSON.stringify({ action: "discard" }),
       });
       if (res.ok) {
+        removedRef.current.add(item.id);
         if (reviewingId === item.id) setReviewingId(null);
         setItems((current) => current.filter((entry) => entry.id !== item.id));
         notifyInboxChanged();
@@ -271,7 +309,8 @@ export function CaptureClient({
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Captura</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Registre um lançamento em poucos toques — ou cole a notificação do banco.
+          Registre um lançamento em poucos toques — ou cole a notificação do banco. Valor,
+          descrição, conta e forma de pagamento são obrigatórios.
         </p>
       </div>
 
@@ -314,6 +353,7 @@ export function CaptureClient({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder="0,00"
+              required
             />
           </div>
         </div>
@@ -324,39 +364,32 @@ export function CaptureClient({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             placeholder="Descrição (ex.: mercado, pix, salário)"
+            required
           />
         </div>
 
-        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-          {typeCategories.map((category) => {
-            const selected = categoryId === category.id;
-            return (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => setCategoryId(selected ? "" : category.id)}
-                className={cn(
-                  "chip shrink-0",
-                  selected && "border-brand-500 bg-brand-50 text-brand-700"
-                )}
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: category.color ?? "#94a3b8" }}
-                />
-                {category.name}
-              </button>
-            );
-          })}
-        </div>
-
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Categoria" className="sm:col-span-2">
+            <select
+              className="select"
+              value={categoryId}
+              onChange={(event) => setCategoryId(event.target.value)}
+            >
+              <option value="">Sem categoria</option>
+              {typeCategories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="Data">
             <input
               className="input"
               type="date"
               value={date}
               onChange={(event) => setDate(event.target.value)}
+              required
             />
           </Field>
           <Field label="Status">
@@ -374,6 +407,7 @@ export function CaptureClient({
               className="select"
               value={accountId}
               onChange={(event) => setAccountId(event.target.value)}
+              required
             >
               <option value="">Sem conta</option>
               {accounts.map((account) => (
@@ -389,9 +423,10 @@ export function CaptureClient({
                 className="select"
                 value={methodId}
                 onChange={(event) => setMethodId(event.target.value)}
+                required
               >
                 <option value="">Sem forma</option>
-                {methods.map((method) => (
+                {availableMethods.map((method) => (
                   <option key={method.id} value={method.id}>
                     {method.name}
                   </option>
@@ -408,7 +443,8 @@ export function CaptureClient({
             </span>
             {cardInvoice.dueDate ? <> · vence em {formatBR(cardInvoice.dueDate)}</> : null}
             <span className="block text-brand-800/80">
-              A data do lançamento continua sendo a data da compra.
+              A data da compra fica salva. Nas listas e no painel, esta despesa aparece no
+              vencimento da fatura.
             </span>
           </div>
         ) : null}
@@ -490,17 +526,6 @@ export function CaptureClient({
                   <div className="flex items-center gap-1">
                     <Button size="sm" variant="ghost" onClick={() => review(item)}>
                       <ClipboardPaste className="h-3.5 w-3.5" /> Revisar
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => accept(item)}
-                      disabled={!item.parsed_amount_cents || busyItem === item.id}
-                    >
-                      {busyItem === item.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : null}
-                      Adicionar
                     </Button>
                     <Button
                       size="sm"

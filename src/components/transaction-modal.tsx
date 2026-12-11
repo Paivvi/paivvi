@@ -7,6 +7,7 @@ import { Modal, Button, Field } from "@/components/ui";
 import { cardInvoiceFor, cardInvoiceLabel } from "@/lib/cards";
 import { formatBR, todayISO } from "@/lib/dates";
 import { centsToInput, parseMoneyToCents } from "@/lib/money";
+import { defaultExpenseMethodId, expenseMethods } from "@/lib/payment-methods";
 import type { Account, Category, PaymentMethod, TransactionRow, TxStatus, TxType } from "@/lib/types";
 
 export function TransactionModal({
@@ -53,21 +54,23 @@ export function TransactionModal({
       setStatus(initial.status);
       setNotes(initial.notes ?? "");
     } else {
-      setType(initialType ?? "despesa");
+      const nextType = initialType ?? "despesa";
+      setType(nextType);
       setAmount("");
       setDate(todayISO());
       setDescription("");
       setCategoryId("");
       setAccountId("");
-      setMethodId("");
+      setMethodId(nextType === "despesa" ? defaultExpenseMethodId(methods) : "");
       setStatus("confirmado");
       setNotes("");
     }
-  }, [open, initial, initialType]);
+  }, [open, initial, initialType, methods]);
 
   const typeCategories = categories.filter((category) => category.type === type);
+  const availableMethods = expenseMethods(methods, initial?.method_id ?? methodId);
   const selectedMethod = type === "despesa"
-    ? methods.find((method) => method.id === methodId)
+    ? availableMethods.find((method) => method.id === methodId)
     : null;
   const cardInvoice =
     selectedMethod && selectedMethod.is_credit_card === 1
@@ -76,7 +79,11 @@ export function TransactionModal({
 
   function changeType(next: TxType) {
     setType(next);
-    if (next === "receita") setMethodId("");
+    if (next === "receita") {
+      setMethodId("");
+    } else {
+      setMethodId((current) => current || defaultExpenseMethodId(methods));
+    }
     const current = categories.find((category) => category.id === categoryId);
     if (current && current.type !== next) setCategoryId("");
   }
@@ -90,6 +97,20 @@ export function TransactionModal({
       setError("Informe um valor maior que zero.");
       return;
     }
+    if (!initial) {
+      if (!description.trim()) {
+        setError("Informe a descrição.");
+        return;
+      }
+      if (!accountId) {
+        setError("Escolha a conta.");
+        return;
+      }
+      if (type === "despesa" && !methodId) {
+        setError("Escolha a forma de pagamento.");
+        return;
+      }
+    }
 
     setSaving(true);
     try {
@@ -100,7 +121,7 @@ export function TransactionModal({
           type,
           amount: centsToInput(cents),
           date,
-          description,
+          description: description.trim(),
           category_id: categoryId || null,
           account_id: accountId || null,
           method_id: type === "despesa" ? methodId || null : null,
@@ -180,6 +201,7 @@ export function TransactionModal({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             placeholder="Ex.: mercado, pix para João, salário"
+            required={!initial}
           />
         </Field>
 
@@ -226,6 +248,7 @@ export function TransactionModal({
               className="select"
               value={accountId}
               onChange={(event) => setAccountId(event.target.value)}
+              required={!initial}
             >
               <option value="">Sem conta</option>
               {accounts.map((account) => (
@@ -241,9 +264,10 @@ export function TransactionModal({
                 className="select"
                 value={methodId}
                 onChange={(event) => setMethodId(event.target.value)}
+                required={!initial}
               >
                 <option value="">Sem forma</option>
-                {methods.map((method) => (
+                {availableMethods.map((method) => (
                   <option key={method.id} value={method.id}>
                     {method.name}
                   </option>
@@ -260,7 +284,8 @@ export function TransactionModal({
             </span>
             {cardInvoice.dueDate ? <> · vence em {formatBR(cardInvoice.dueDate)}</> : null}
             <span className="block text-brand-800/80">
-              A data do lançamento continua sendo a data da compra.
+              A data da compra fica salva. Nas listas e no painel, esta despesa aparece no
+              vencimento da fatura.
             </span>
           </div>
         ) : null}

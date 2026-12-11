@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { cardInvoiceFor } from "@/lib/cards";
+import { isCashMethod } from "@/lib/payment-methods";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -32,11 +33,33 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const name =
     body.name !== undefined ? String(body.name).trim().slice(0, 60) : existing.name;
   if (!name) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
+  if (!isCashMethod(existing) && isCashMethod({ name })) {
+    return NextResponse.json(
+      { error: "O nome À vista é reservado para a forma obrigatória." },
+      { status: 400 }
+    );
+  }
   const isCreditCard = body.is_credit_card !== undefined
     ? body.is_credit_card
       ? 1
       : 0
     : existing.is_credit_card;
+
+  if (isCashMethod(existing)) {
+    if (name !== existing.name) {
+      return NextResponse.json(
+        { error: "A forma À vista é obrigatória e não pode ser renomeada." },
+        { status: 400 }
+      );
+    }
+    if (isCreditCard === 1) {
+      return NextResponse.json(
+        { error: "A forma À vista não pode ser configurada como cartão." },
+        { status: 400 }
+      );
+    }
+  }
+
   const closingDay =
     body.closing_day !== undefined
       ? body.closing_day === null || body.closing_day === ""
@@ -85,6 +108,17 @@ export async function DELETE(_request: Request, ctx: Ctx) {
   if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
 
   const { id } = await ctx.params;
+  const existing = await getDb()
+    .prepare("SELECT name FROM payment_methods WHERE id = ? AND user_id = ?")
+    .get<{ name: string }>(id, user.dataUserId);
+  if (!existing) return NextResponse.json({ error: "Forma não encontrada." }, { status: 404 });
+  if (isCashMethod(existing)) {
+    return NextResponse.json(
+      { error: "A forma À vista é obrigatória e não pode ser arquivada." },
+      { status: 400 }
+    );
+  }
+
   const result = await getDb()
     .prepare("UPDATE payment_methods SET archived = 1 WHERE id = ? AND user_id = ?")
     .run(id, user.dataUserId);

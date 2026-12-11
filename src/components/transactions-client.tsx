@@ -30,6 +30,14 @@ import type {
 
 const MAX_BULK = 200;
 
+function displayDateOf(tx: TransactionRow): string {
+  return tx.display_date ?? tx.date;
+}
+
+function isCardShifted(tx: TransactionRow): boolean {
+  return tx.type === "despesa" && Boolean(tx.display_date) && tx.display_date !== tx.date;
+}
+
 function RoundedCheckbox({
   checked,
   onChange,
@@ -115,6 +123,7 @@ export function TransactionsClient({
         methodIndex,
         rowStatus,
         notes,
+        displayDate,
       ]): TransactionRow => {
         const category = categoryIndex >= 0 ? lookupCategories[categoryIndex] : undefined;
         const account = accountIndex >= 0 ? lookupAccounts[accountIndex] : undefined;
@@ -123,6 +132,7 @@ export function TransactionsClient({
           id,
           type: rowType === 1 ? "receita" : "despesa",
           date,
+          display_date: displayDate || date,
           amount_cents: amountCents,
           description,
           category_id: category?.id ?? null,
@@ -150,7 +160,7 @@ export function TransactionsClient({
     const needle = query.trim().toLowerCase();
     const activeType = fixedType ?? type;
     const result = rows.filter((tx) => {
-      if (month && tx.date.slice(0, 7) !== month) return false;
+      if (month && displayDateOf(tx).slice(0, 7) !== month) return false;
       if (activeType && tx.type !== activeType) return false;
       if (category && tx.category_id !== category) return false;
       if (status && tx.status !== status) return false;
@@ -165,7 +175,7 @@ export function TransactionsClient({
     if (fixedType) {
       result.sort(
         (a, b) =>
-          a.date.localeCompare(b.date) ||
+          displayDateOf(a).localeCompare(displayDateOf(b)) ||
           (a.description || a.category_name || "").localeCompare(
             b.description || b.category_name || "",
             "pt-BR"
@@ -509,7 +519,12 @@ export function TransactionsClient({
                       ) : null}
                     </td>
                     <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">
-                      {formatBR(tx.date)}
+                      <span className="block">{formatBR(displayDateOf(tx))}</span>
+                      {isCardShifted(tx) ? (
+                        <span className="block text-[10px] text-slate-400">
+                          compra {formatBR(tx.date)}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
@@ -609,9 +624,15 @@ export function TransactionsClient({
                         {tx.description || tx.category_name || "Lançamento"}
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                        {formatBR(tx.date)} · {tx.category_name ?? "Sem categoria"}
+                        {formatBR(displayDateOf(tx))} · {tx.category_name ?? "Sem categoria"}
                         {tx.account_name ? ` · ${tx.account_name}` : ""}
                       </p>
+                      {isCardShifted(tx) ? (
+                        <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                          Compra em {formatBR(tx.date)}
+                          {tx.method_name ? ` · ${tx.method_name}` : ""}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                   <span

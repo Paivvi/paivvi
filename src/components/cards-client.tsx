@@ -14,6 +14,7 @@ import {
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal } from "@/components/ui";
 import { addMonths, formatBR, monthLabelLong } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
+import { isCashMethod } from "@/lib/payment-methods";
 import type { CardOverview, PaymentMethod, TransactionView } from "@/lib/types";
 
 export function CardsClient({
@@ -66,6 +67,10 @@ export function CardsClient({
   }
 
   async function toggleCard(method: PaymentMethod) {
+    if (isCashMethod(method)) {
+      setError("A forma À vista é obrigatória e não pode ser configurada como cartão.");
+      return;
+    }
     setBusy(method.id);
     setError(null);
     try {
@@ -143,11 +148,11 @@ export function CardsClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-xl border border-brand-100 bg-white p-1 shadow-sm">
+        <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-0.5 rounded-xl border border-brand-100 bg-white p-1 shadow-sm sm:w-auto">
           <button
             type="button"
             onClick={() => goMonth(addMonths(overview.month, -1))}
-            className="rounded-lg p-2 text-slate-500 transition hover:bg-brand-50 hover:text-brand-800"
+            className="flex h-10 items-center justify-start rounded-lg px-3 text-slate-500 transition hover:bg-brand-50 hover:text-brand-800"
             aria-label="Mês anterior"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -156,13 +161,13 @@ export function CardsClient({
             type="month"
             value={overview.month}
             onChange={(event) => event.target.value && goMonth(event.target.value)}
-            className="rounded-lg border-0 bg-transparent px-1 py-1 text-xs font-semibold text-slate-700 outline-none"
+            className="w-[150px] rounded-lg border-0 bg-transparent px-1 py-1 text-center text-xs font-semibold text-slate-700 outline-none"
             aria-label="Mês da fatura"
           />
           <button
             type="button"
             onClick={() => goMonth(addMonths(overview.month, 1))}
-            className="rounded-lg p-2 text-slate-500 transition hover:bg-brand-50 hover:text-brand-800"
+            className="flex h-10 items-center justify-end rounded-lg px-3 text-slate-500 transition hover:bg-brand-50 hover:text-brand-800"
             aria-label="Próximo mês"
           >
             <ChevronRight className="h-4 w-4" />
@@ -371,7 +376,7 @@ export function CardsClient({
               <button
                 type="button"
                 onClick={() => toggleCard(method)}
-                disabled={busy === method.id}
+                disabled={busy === method.id || isCashMethod(method)}
                 className={`inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
                   method.is_credit_card
                     ? "bg-brand-500 text-brand-950"
@@ -384,7 +389,11 @@ export function CardsClient({
                 ) : method.is_credit_card ? (
                   <Check className="h-3 w-3" />
                 ) : null}
-                {method.is_credit_card ? "Cartão" : "Ativar"}
+                {isCashMethod(method)
+                  ? "Obrigatória"
+                  : method.is_credit_card
+                    ? "Cartão"
+                    : "Ativar"}
               </button>
             </li>
           ))}

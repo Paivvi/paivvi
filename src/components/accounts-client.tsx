@@ -18,6 +18,7 @@ import {
 import { Button, Card, CardHeader, Field, Modal } from "@/components/ui";
 import { ACCOUNT_KIND_LABEL } from "@/lib/defaults";
 import { centsToInput, formatBRL } from "@/lib/money";
+import { isCashMethod } from "@/lib/payment-methods";
 import type { Account, AccountKind, PaymentMethod } from "@/lib/types";
 
 const KIND_OPTIONS: Array<{ value: AccountKind; label: string; icon: typeof Landmark }> = [
@@ -65,6 +66,7 @@ export function AccountsClient({
   const mainBalances = balances.filter(({ account }) => account.include_in_total !== 0);
   const benefitBalances = balances.filter(({ account }) => account.include_in_total === 0);
   const total = mainBalances.reduce((acc, item) => acc + item.balance, 0);
+  const editingCash = Boolean(editingMethod && isCashMethod(editingMethod));
 
   function openNewAccount() {
     setEditingAccount(null);
@@ -235,6 +237,10 @@ export function AccountsClient({
   }
 
   async function removeMethod(method: PaymentMethod) {
+    if (isCashMethod(method)) {
+      window.alert("A forma À vista é obrigatória e não pode ser arquivada.");
+      return;
+    }
     if (!window.confirm(`Arquivar a forma "${method.name}"?`)) return;
     const res = await fetch(`/api/methods/${method.id}`, { method: "DELETE" });
     if (res.ok) router.refresh();
@@ -352,7 +358,7 @@ export function AccountsClient({
       <Card>
         <CardHeader
           title="Formas de pagamento"
-          subtitle="Pix, débito, crédito, dinheiro... usadas na captura"
+          subtitle="À vista é obrigatória. Cartões aparecem nas despesas e nas faturas."
         />
         <div className="p-5 pt-4">
           <div className="flex gap-2">
@@ -360,7 +366,7 @@ export function AccountsClient({
               className="input"
               value={quickMethod}
               onChange={(event) => setQuickMethod(event.target.value)}
-              placeholder="Nova forma de pagamento"
+              placeholder="Nova forma de pagamento (além de À vista)"
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
@@ -385,13 +391,15 @@ export function AccountsClient({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-slate-700">{method.name}</p>
                   <p className="text-[10px] text-slate-500">
-                    {method.is_credit_card === 1
-                      ? `Cartão de crédito${
-                          method.closing_day
-                            ? ` · fecha dia ${method.closing_day}`
-                            : ""
-                        }${method.due_day ? ` · vence dia ${method.due_day}` : ""}`
-                      : "Não é cartão de crédito"}
+                    {isCashMethod(method)
+                      ? "Obrigatória em todas as despesas"
+                      : method.is_credit_card === 1
+                        ? `Cartão de crédito${
+                            method.closing_day
+                              ? ` · fecha dia ${method.closing_day}`
+                              : ""
+                          }${method.due_day ? ` · vence dia ${method.due_day}` : ""}`
+                        : "Não aparece em novas despesas"}
                   </p>
                 </div>
                 <Button
@@ -426,6 +434,7 @@ export function AccountsClient({
                   aria-label="Arquivar"
                   className="text-rose-500 hover:bg-rose-50"
                   onClick={() => removeMethod(method)}
+                  disabled={isCashMethod(method)}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -532,13 +541,21 @@ export function AccountsClient({
         title={editingMethod ? "Editar forma" : "Nova forma de pagamento"}
       >
         <div className="space-y-4">
-          <Field label="Nome">
+          <Field
+            label="Nome"
+            hint={
+              editingCash
+                ? "A forma À vista é obrigatória e não pode ser renomeada nem transformada em cartão."
+                : undefined
+            }
+          >
             <input
               className="input"
               value={methodName}
               onChange={(event) => setMethodName(event.target.value)}
-              placeholder="Ex.: Pix, Crédito, Dinheiro"
+              placeholder="Ex.: C6, Nubank, XP"
               autoFocus
+              disabled={editingCash}
             />
           </Field>
           <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -547,6 +564,7 @@ export function AccountsClient({
               checked={methodIsCard}
               onChange={(event) => setMethodIsCard(event.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              disabled={editingCash}
             />
             <span>
               <span className="block text-xs font-semibold text-slate-700">

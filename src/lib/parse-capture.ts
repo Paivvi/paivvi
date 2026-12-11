@@ -11,11 +11,106 @@ export interface ParsedCapture {
 }
 
 const INCOME =
-  /\b(receb\w*|recebiment\w*|sal[aá]rio|dep[oó]sito|estorno|reembolso|cashback|rendimento|creditad[oa]|entrada|venda|resgate|dividendo|juros\s+recebidos?)\b/i;
+  /\b(receb\w*|recebiment\w*|sal[aá]rio|dep[oó]sito|estorno|reembolso|cashback|rendimento|creditad[oa]|entrada|venda|resgate|dividendo|juros\s+recebidos?|transferiu\b[^.]{0,80}\bpara\s+sua\s+conta)\b/i;
 const EXPENSE =
   /\b(enviad\w*|pag\w*|compra|comprou|d[eé]bito|sa[ií]da|boleto|fatura|cobran[cç]a|pix\s+para|pix\b[^.]{0,40}\bpara\b|saque|tarifa|taxa|multa|juros|assinatura|mensalidade|recarga|parcela|financiamento|d[eé]bito\s+autom[aá]tico)\b/i;
 
 const CONNECTIVE = /(?:de|do|da|dos|das|para|em|no|na|nos|nas|por|com|aos?|às?)/gi;
+
+function removeNoise(text: string): string {
+  return text
+    .replace(/\b(?:cpf|cnpj)\b[^,]*/gi, " ")
+    .replace(/\b(?:cart[aã]o(?:\s+final|\s+terminado\s+em)?\s*\*?\d{4})\b/gi, " ")
+    .replace(/\b(?:no|na)\s+(?:cr[eé]dito|d[eé]bito)\b/gi, " ")
+    .replace(/\b(?:no\s+valor\s+de|valor\s+de)\b/gi, " ")
+    .replace(/R\$\s*[\d.,]+/gi, " ")
+    .replace(/\b\d{1,3}(?:\.\d{3})*,\d{2}\b/g, " ")
+    .replace(/\b\d+[.,]\d{2}\b/g, " ")
+    .replace(/\b\d{2}\/\d{2}(?:\/\d{2,4})?\b/g, " ")
+    .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/g, " ")
+    .replace(/\b(?:foi\s+)?(?:aprovad[ao]|realizad[ao]|efetuad[ao])\b/gi, " ")
+    .replace(/\b(?:dia|às)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\b(para|de)\s+(?:para|de)\s+/gi, "$1 ")
+    .replace(/\s*,\s*(?=,)/g, "")
+    .replace(/\s*,\s*\./g, ".")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function cleanupName(value: string): string {
+  let text = value
+    .replace(/\s*,?\s*(?:foi\s+)?aprovad[ao].*$/i, "")
+    .replace(/\s*,?\s*no\s+valor.*$/i, "")
+    .replace(/\s*,?\s*dia\s+\d{2}\/\d{2}.*$/i, "")
+    .replace(/\s*,?\s*às\s+\d{1,2}:\d{2}.*$/i, "")
+    .replace(/^[\s,;:.\-–—]+|[\s,;:.\-–—]+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  text = text.replace(/^(?:de|da|do|dos|das|para|em|no|na)\s+/i, "");
+  text = text.replace(/\s+(?:de|da|do|dos|das|para|em|no|na|com|via)$/i, "");
+
+  if (text && text === text.toUpperCase() && /[A-ZÀ-Ý]{3}/.test(text)) {
+    text = text
+      .toLocaleLowerCase("pt-BR")
+      .replace(/(^|\s)(\p{L})/gu, (_, space: string, letter: string) => space + letter.toUpperCase())
+      .replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (word) => word.toLowerCase());
+  }
+
+  return text.slice(0, 80).trim();
+}
+
+function isPlausibleName(value: string): boolean {
+  const text = value.trim();
+  if (text.length < 2 || text.length > 80) return false;
+  if (!/[\p{L}]/u.test(text)) return false;
+  if (/\b(?:aprovad|realizad|efetuad|enviad|recebid|cart[aã]o|fatura|valor|conta|pix|transfer[eê]ncia|ted|doc|compra|pagamento|boleto)\b/i.test(text)) {
+    return false;
+  }
+  return true;
+}
+
+function extractCounterparty(cleaned: string): string | null {
+  const plain = removeNoise(cleaned);
+  const candidates: string[] = [];
+
+  // "PABLO SILVA transferiu R$ 41,77 para sua conta"
+  const beforeVerb = plain.match(
+    /\b([A-ZÀ-Ý][\p{L}.'-]+(?:\s+(?:de|da|do|dos|das|e|[A-ZÀ-Ý][\p{L}.'-]+)){1,6})\s+(?:transferiu|enviou|pagou|recebeu|fez\s+um\s+pix)\b/u
+  );
+  if (beforeVerb?.[1]) candidates.push(beforeVerb[1]);
+
+  // "Pix ... para PABLO SILVA DE PAIVA" / "Pix ... de Maria"
+  const pix = plain.match(
+    /\bpix\b[\s\S]{0,120}?\b(?:para|de)\s+([A-Za-zÀ-Ý0-9][\p{L}0-9.'-]*(?:\s+(?:de|da|do|dos|das|e|[A-Za-zÀ-Ý0-9][\p{L}0-9.'-]*)){0,6})(?=\s*(?:[,.;]|$|\bem\b|\bàs\b|\bno\b|\bna\b|\bvia\b|\bpelo\b|\bpela\b|\bcom\b|\bpara\b|\bde\b))/iu
+  );
+  if (pix?.[1]) candidates.push(pix[1]);
+
+  // "Compra ... em ASAAS *PONTO FIBRA ..." (a vírgula fecha o nome do
+  // estabelecimento na maioria das notificações de cartão).
+  if (/\b(?:compra|comprou|pagamento|pago)\b/i.test(cleaned)) {
+    const purchaseIndex = cleaned.search(/\b(?:compra|comprou|pagamento|pago)\b/i);
+    const purchaseText = cleaned.slice(Math.max(0, purchaseIndex));
+    const em = purchaseText.match(
+      /\bem\s+([^,.;]+?)(?=\s*(?:,|\.|$|\b(?:dia|às|foi|aprovad|no\s+valor|valor)\b))/i
+    );
+    if (em?.[1]) candidates.push(em[1]);
+
+    const direct = purchaseText.match(
+      /\b(?:compra|comprou|pagamento)\s+(?:na|no|nos|nas)\s+(?!(?:cr[eé]dito|d[eé]bito|cart[aã]o)\b)([^,.;]+?)(?=\s*(?:,|\.|$|R\$|\b\d{1,3}(?:\.\d{3})*,\d{2}\b|\b\d+[.,]\d{2}\b|\b(?:dia|às|aprovad|foi|no\s+valor)\b))/i
+    );
+    if (direct?.[1]) candidates.push(direct[1]);
+  }
+
+  for (const candidate of candidates) {
+    const name = cleanupName(candidate);
+    if (isPlausibleName(name)) return name;
+  }
+
+  if (/\bboleto\b/i.test(cleaned)) return "Boleto";
+  return null;
+}
 
 function extractDescription(cleaned: string): string {
   let text = cleaned;
@@ -99,7 +194,8 @@ export function parseCapture(text: string): ParsedCapture {
   if (INCOME.test(cleaned)) type = "receita";
   else if (EXPENSE.test(cleaned)) type = "despesa";
 
-  const description = extractDescription(cleaned) || "Lançamento capturado";
+  const counterparty = extractCounterparty(cleaned);
+  const description = counterparty || extractDescription(cleaned) || "Lançamento capturado";
 
   return {
     amount_cents: amount,

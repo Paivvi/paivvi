@@ -56,6 +56,16 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: normalized.error }, { status: 400 });
   }
 
+  if (!normalized.value.description) {
+    return NextResponse.json({ error: "Informe a descrição." }, { status: 400 });
+  }
+  if (!normalized.value.account_id) {
+    return NextResponse.json({ error: "Escolha a conta." }, { status: 400 });
+  }
+  if (normalized.value.type === "despesa" && !normalized.value.method_id) {
+    return NextResponse.json({ error: "Escolha a forma de pagamento." }, { status: 400 });
+  }
+
   const txId = await insertTransaction(user.dataUserId, normalized.value);
   await db.prepare("UPDATE inbox SET status = 'aceito' WHERE id = ? AND user_id = ?").run(id, user.dataUserId);
   revalidateData(CACHE_TAGS.inbox, CACHE_TAGS.transactions, CACHE_TAGS.cards);

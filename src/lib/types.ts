@@ -80,6 +80,8 @@ export interface TransactionRow {
   id: string;
   type: TxType;
   date: string;
+  /** Data usada nas listas/fluxo (para cartões, o vencimento da fatura). */
+  display_date?: string;
   amount_cents: number;
   description: string;
   category_id: string | null;
@@ -107,7 +109,7 @@ export interface TransactionView extends TransactionRow {
  * Compact wire format for the transactions page. Keeps the RSC payload small
  * when sending thousands of rows to the client.
  * [id, type, date, amount_cents, description, categoryIndex, accountIndex,
- *  methodIndex, status, notes]
+ *  methodIndex, status, notes, displayDate]
  */
 export type CompactTransaction = [
   string,
@@ -120,6 +122,7 @@ export type CompactTransaction = [
   number,
   0 | 1,
   string | null,
+  string,
 ];
 
 export interface InboxItem {

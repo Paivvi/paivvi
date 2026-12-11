@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
+import { isCashMethod } from "@/lib/payment-methods";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -10,6 +11,12 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const name = String(body?.name ?? "").trim();
   if (!name) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
+  if (isCashMethod({ name })) {
+    return NextResponse.json(
+      { error: "A forma À vista já existe e é obrigatória." },
+      { status: 400 }
+    );
+  }
 
   const isCreditCard = body?.is_credit_card ? 1 : 0;
   const closingDay =

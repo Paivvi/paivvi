@@ -188,6 +188,7 @@ export function Shell({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === "/captura" ? false : undefined}
                 title={collapsed ? item.label : undefined}
                 className={cn(
                   "group relative flex items-center rounded-xl text-sm font-medium transition",
@@ -364,6 +365,7 @@ export function Shell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   className="flex flex-col items-center gap-1"
                   aria-label={item.label}
                 >
@@ -391,6 +393,7 @@ export function Shell({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === "/captura" ? false : undefined}
                 className={cn(
                   "relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-medium transition",
                   active

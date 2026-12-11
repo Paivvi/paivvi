@@ -312,9 +312,11 @@ export default async function DashboardPage({
                   <li key={tx.id} className="flex items-center gap-3 px-3 py-3">
                     <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-slate-100 text-slate-600">
                       <span className="text-[9px] font-semibold uppercase leading-none">
-                        {monthInitial(tx.date)}
+                        {monthInitial(tx.display_date ?? tx.date)}
                       </span>
-                      <span className="text-sm font-bold leading-tight">{tx.date.slice(8, 10)}</span>
+                      <span className="text-sm font-bold leading-tight">
+                        {(tx.display_date ?? tx.date).slice(8, 10)}
+                      </span>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-800">
@@ -376,7 +378,7 @@ export default async function DashboardPage({
                         {tx.description || tx.category_name || "Lançamento"}
                       </p>
                       <p className="truncate text-[11px] text-slate-500">
-                        {formatBRShort(tx.date)} · {tx.category_name ?? "Sem categoria"}
+                        {formatBRShort(tx.display_date ?? tx.date)} · {tx.category_name ?? "Sem categoria"}
                         {tx.status === "previsto" ? " · previsto" : ""}
                       </p>
                     </div>

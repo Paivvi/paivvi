@@ -78,7 +78,7 @@ export const DEFAULT_ACCOUNTS = [
   { name: "Investimentos", kind: "investment" as const },
 ];
 
-export const DEFAULT_METHODS = ["Pix", "Débito", "Crédito", "Dinheiro", "Transferência"];
+export const DEFAULT_METHODS = ["À vista"];
 
 export const ACCOUNT_KIND_LABEL: Record<string, string> = {
   bank: "Banco",

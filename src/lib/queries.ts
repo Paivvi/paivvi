@@ -32,12 +32,23 @@ import type {
 
 type Row = Record<string, unknown>;
 
+/**
+ * Data efetiva para listas e fluxo de caixa. Compras no cartão aparecem no
+ * vencimento da fatura; a data original da compra continua em `t.date`.
+ */
+const EFFECTIVE_DATE_SQL = `CASE
+  WHEN t.type = 'despesa' AND m.is_credit_card = 1 AND t.due_date IS NOT NULL
+  THEN t.due_date
+  ELSE t.date
+END`;
+
 function mapTransaction(row: Row): TransactionView {
   return {
     id: String(row.id),
     user_id: String(row.user_id),
     type: row.type as TxType,
     date: String(row.date),
+    display_date: row.display_date ? String(row.display_date) : String(row.date),
     amount_cents: Number(row.amount_cents),
     description: String(row.description ?? ""),
     category_id: (row.category_id as string) ?? null,
@@ -129,8 +140,10 @@ export const getBalances = unstable_cache(loadBalances, ["balances"], {
 async function loadMonthOptions(userId: string): Promise<string[]> {
   const rows = await getDb()
     .prepare(
-      `SELECT DISTINCT substr(date, 1, 7) AS month
-       FROM transactions WHERE user_id = ?
+      `SELECT DISTINCT substr(${EFFECTIVE_DATE_SQL}, 1, 7) AS month
+       FROM transactions t
+       LEFT JOIN payment_methods m ON m.id = t.method_id
+       WHERE t.user_id = ?
        ORDER BY month DESC LIMIT 48`
     )
     .all<{ month: string }>(userId);
@@ -148,43 +161,55 @@ export const getMonthOptions = unstable_cache(loadMonthOptions, ["months"], {
 export async function getDueToday(userId: string): Promise<DueToday> {
   const row = await getDb()
     .prepare(
-      `SELECT COUNT(*) AS count, COALESCE(SUM(amount_cents), 0) AS total
-       FROM transactions
-       WHERE user_id = ? AND type = 'despesa' AND status = 'previsto' AND date = ?`
+      `WITH non_card AS (
+         SELECT COUNT(*)::int AS count,
+                COALESCE(SUM(t.amount_cents), 0)::bigint AS total
+         FROM transactions t
+         LEFT JOIN payment_methods m ON m.id = t.method_id
+         WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'previsto'
+           AND t.date = ?
+           AND (m.id IS NULL OR m.is_credit_card = 0)
+       ),
+       card_invoices AS (
+         SELECT t.method_id, t.invoice_month,
+                COALESCE(SUM(t.amount_cents), 0)::bigint AS total
+         FROM transactions t
+         JOIN payment_methods m ON m.id = t.method_id AND m.is_credit_card = 1
+         WHERE t.user_id = ? AND t.type = 'despesa' AND t.due_date = ?
+         GROUP BY t.method_id, t.invoice_month
+       ),
+       unpaid AS (
+         SELECT COUNT(*)::int AS count,
+                COALESCE(SUM(ci.total), 0)::bigint AS total
+         FROM card_invoices ci
+         WHERE NOT EXISTS (
+           SELECT 1 FROM card_payments cp
+           WHERE cp.user_id = ? AND cp.method_id = ci.method_id
+             AND cp.month = ci.invoice_month
+         )
+       )
+       SELECT
+         (SELECT count FROM non_card) + (SELECT count FROM unpaid) AS count,
+         (SELECT total FROM non_card) + (SELECT total FROM unpaid) AS total`
     )
-    .get<{ count: number; total: number }>(userId, todayISO());
+    .get<{ count: number; total: number }>(
+      userId,
+      todayISO(),
+      userId,
+      todayISO(),
+      userId
+    );
   return { count: Number(row?.count ?? 0), total: Number(row?.total ?? 0) };
 }
 
 async function loadShellData(
   userId: string
 ): Promise<{ pendingInbox: number; dueToday: DueToday }> {
-  const today = todayISO();
-  const row = await getDb()
-    .prepare(
-      `SELECT
-         (SELECT COUNT(*)::int FROM inbox
-          WHERE user_id = ? AND status = 'pendente') AS pending_inbox,
-         (SELECT COUNT(*)::int FROM transactions
-          WHERE user_id = ? AND type = 'despesa' AND status = 'previsto' AND date = ?) AS due_count,
-         (SELECT COALESCE(SUM(amount_cents), 0) FROM transactions
-          WHERE user_id = ? AND type = 'despesa' AND status = 'previsto' AND date = ?) AS due_total`
-    )
-    .get<{ pending_inbox: number; due_count: number; due_total: number }>(
-      userId,
-      userId,
-      today,
-      userId,
-      today
-    );
-
-  return {
-    pendingInbox: Number(row?.pending_inbox ?? 0),
-    dueToday: {
-      count: Number(row?.due_count ?? 0),
-      total: Number(row?.due_total ?? 0),
-    },
-  };
+  const [pendingInbox, dueToday] = await Promise.all([
+    getPendingInboxCount(userId),
+    getDueToday(userId),
+  ]);
+  return { pendingInbox, dueToday };
 }
 
 export const getShellData = unstable_cache(loadShellData, ["shell"], {
@@ -276,7 +301,8 @@ export async function getTransactions(userId: string, limit = 4000): Promise<Tra
   const rows = await getDb()
     .prepare(
       `SELECT t.*, c.name AS category_name, c.color AS category_color,
-              a.name AS account_name, m.name AS method_name
+              a.name AS account_name, m.name AS method_name,
+              ${EFFECTIVE_DATE_SQL} AS display_date
        FROM transactions t
        LEFT JOIN categories c ON c.id = t.category_id
        LEFT JOIN accounts a ON a.id = t.account_id
@@ -316,6 +342,7 @@ function mapCompactRows(
       methodId !== null ? (methodIndex.get(methodId) ?? -1) : -1,
       row.status === "confirmado" ? 1 : 0,
       row.notes ? String(row.notes) : null,
+      row.display_date ? String(row.display_date) : String(row.date),
     ];
   });
 }
@@ -323,11 +350,13 @@ function mapCompactRows(
 async function loadCompactRows(userId: string, limit: number): Promise<Row[]> {
   return getDb()
     .prepare(
-      `SELECT id, type, date, amount_cents, description, category_id, account_id,
-              method_id, status, notes
-       FROM transactions
-       WHERE user_id = ?
-       ORDER BY date DESC, created_at DESC
+      `SELECT t.id, t.type, t.date, ${EFFECTIVE_DATE_SQL} AS display_date,
+              t.amount_cents, t.description, t.category_id, t.account_id,
+              t.method_id, t.status, t.notes
+       FROM transactions t
+       LEFT JOIN payment_methods m ON m.id = t.method_id
+       WHERE t.user_id = ?
+       ORDER BY display_date DESC, t.created_at DESC
        LIMIT ?`
     )
     .all<Row>(userId, limit);
@@ -463,18 +492,20 @@ async function loadDashboard(
   ] = await Promise.all([
     db
       .prepare(
-        `SELECT type, status, SUM(amount_cents) AS total
-         FROM transactions
-         WHERE user_id = ? AND date >= ? AND date <= ?
-         GROUP BY type, status`
+        `SELECT t.type, t.status, SUM(t.amount_cents) AS total
+         FROM transactions t
+         LEFT JOIN payment_methods m ON m.id = t.method_id
+         WHERE t.user_id = ? AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
+         GROUP BY t.type, t.status`
       )
       .all<{ type: TxType; status: string; total: number }>(userId, from, to),
     db
       .prepare(
-        `SELECT substr(date, 1, 7) AS month, type, SUM(amount_cents) AS total
-         FROM transactions
-         WHERE user_id = ? AND date >= ? AND date <= ?
-         GROUP BY month, type`
+        `SELECT substr(${EFFECTIVE_DATE_SQL}, 1, 7) AS month, t.type, SUM(t.amount_cents) AS total
+         FROM transactions t
+         LEFT JOIN payment_methods m ON m.id = t.method_id
+         WHERE t.user_id = ? AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
+         GROUP BY 1, t.type`
       )
       .all<{ month: string; type: TxType; total: number }>(
         userId,
@@ -483,10 +514,12 @@ async function loadDashboard(
       ),
     db
       .prepare(
-        `SELECT substr(date, 1, 7) AS month, type, SUM(amount_cents) AS total
-         FROM transactions
-         WHERE user_id = ? AND status = 'confirmado' AND date >= ? AND date <= ?
-         GROUP BY month, type`
+        `SELECT substr(${EFFECTIVE_DATE_SQL}, 1, 7) AS month, t.type, SUM(t.amount_cents) AS total
+         FROM transactions t
+         LEFT JOIN payment_methods m ON m.id = t.method_id
+         WHERE t.user_id = ? AND t.status = 'confirmado'
+           AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
+         GROUP BY 1, t.type`
       )
       .all<{ month: string; type: TxType; total: number }>(userId, chartFrom, chartTo),
     db
@@ -495,8 +528,9 @@ async function loadDashboard(
                 COALESCE(c.color, '#94a3b8') AS color, SUM(t.amount_cents) AS total
          FROM transactions t
          LEFT JOIN categories c ON c.id = t.category_id
+         LEFT JOIN payment_methods m ON m.id = t.method_id
          WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
-           AND t.date >= ? AND t.date <= ?
+           AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
          GROUP BY c.id, c.name, c.color
          ORDER BY total DESC`
       )
@@ -508,7 +542,7 @@ async function loadDashboard(
          LEFT JOIN payment_methods m ON m.id = t.method_id
          LEFT JOIN accounts a ON a.id = t.account_id
          WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
-           AND t.date >= ? AND t.date <= ?
+           AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
          GROUP BY COALESCE(m.name, a.name, 'Sem forma')
          ORDER BY total DESC
          LIMIT 10`
@@ -518,26 +552,28 @@ async function loadDashboard(
     db
       .prepare(
         `SELECT t.*, c.name AS category_name, c.color AS category_color,
-                a.name AS account_name, m.name AS method_name
+                a.name AS account_name, m.name AS method_name,
+                ${EFFECTIVE_DATE_SQL} AS display_date
          FROM transactions t
          LEFT JOIN categories c ON c.id = t.category_id
          LEFT JOIN accounts a ON a.id = t.account_id
          LEFT JOIN payment_methods m ON m.id = t.method_id
-         WHERE t.user_id = ? AND t.status = 'confirmado' AND t.date <= ?
-         ORDER BY t.date DESC, t.created_at DESC
+         WHERE t.user_id = ? AND t.status = 'confirmado' AND ${EFFECTIVE_DATE_SQL} <= ?
+         ORDER BY display_date DESC, t.created_at DESC
          LIMIT 8`
       )
       .all<Row>(userId, today),
     db
       .prepare(
         `SELECT t.*, c.name AS category_name, c.color AS category_color,
-                a.name AS account_name, m.name AS method_name
+                a.name AS account_name, m.name AS method_name,
+                ${EFFECTIVE_DATE_SQL} AS display_date
          FROM transactions t
          LEFT JOIN categories c ON c.id = t.category_id
          LEFT JOIN accounts a ON a.id = t.account_id
          LEFT JOIN payment_methods m ON m.id = t.method_id
-         WHERE t.user_id = ? AND t.status = 'previsto' AND t.date >= ?
-         ORDER BY t.date ASC
+         WHERE t.user_id = ? AND t.status = 'previsto' AND ${EFFECTIVE_DATE_SQL} >= ?
+         ORDER BY display_date ASC
          LIMIT 8`
       )
       .all<Row>(userId, today),

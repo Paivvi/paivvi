@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button, Field, Modal } from "@/components/ui";
 import { centsToInput, parseMoneyToCents } from "@/lib/money";
+import { expenseMethods } from "@/lib/payment-methods";
 import type {
   Account,
   Category,
@@ -110,6 +111,10 @@ export function BulkEditModal({
     methodId !== MIXED &&
     methodId !== NONE &&
     !methods.some((method) => method.id === methodId);
+  const availableMethods = expenseMethods(
+    methods,
+    methodId !== MIXED && methodId !== NONE ? methodId : null
+  );
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -254,7 +259,7 @@ export function BulkEditModal({
               {methodMixed ? <option value={MIXED}>Múltiplos valores</option> : null}
               {methodMissing ? <option value={methodId}>{currentMethodName}</option> : null}
               <option value={NONE}>Sem forma</option>
-              {methods.map((method) => (
+              {availableMethods.map((method) => (
                 <option key={method.id} value={method.id}>
                   {method.name}
                 </option>
