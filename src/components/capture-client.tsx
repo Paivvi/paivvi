@@ -19,7 +19,7 @@ import { cardInvoiceFor, cardInvoiceLabel } from "@/lib/cards";
 import { formatBR, todayISO } from "@/lib/dates";
 import { centsToInput, formatBRL, parseMoneyToCents } from "@/lib/money";
 import { parseCapture } from "@/lib/parse-capture";
-import { defaultExpenseMethodId, expenseMethods } from "@/lib/payment-methods";
+import { defaultExpenseMethodId, expenseMethods, isCashMethod } from "@/lib/payment-methods";
 import type {
   Account,
   Category,
@@ -131,6 +131,15 @@ function methodMatchScore(method: PaymentMethod, text: string): number {
 }
 
 function matchMethod(methods: PaymentMethod[], text: string): PaymentMethod | undefined {
+  const normalizedText = normalizeMatchText(text);
+
+  // Pix não entra na fatura do cartão: usa "À vista" (disponível para todos).
+  // A checagem ignora maiúsculas/minúsculas e acentos.
+  if (/\bpix\b/.test(normalizedText)) {
+    const cash = methods.find((method) => isCashMethod(method));
+    if (cash) return cash;
+  }
+
   let best: PaymentMethod | undefined;
   let bestScore = 0;
   for (const method of methods) {
@@ -142,19 +151,18 @@ function matchMethod(methods: PaymentMethod[], text: string): PaymentMethod | un
   }
   if (best && bestScore >= 70) return best;
 
-  const lower = text.toLowerCase();
+  // Mesma normalização para cartão/crédito/débito (ex.: "CARTÃO", "Cartao").
   const rules: Array<[RegExp, RegExp]> = [
-    [/cr[eé]dito/, /cr[eé]dito/i],
-    [/d[eé]bito/, /d[eé]bito/i],
-    [/pix/, /pix/i],
-    [/dinheiro/, /dinheiro/i],
-    [/boleto/, /boleto/i],
-    [/transfer[eê]ncia|ted|doc/, /transfer[eê]ncia|ted|doc/i],
+    [/\bcredito\b/, /\bcredito\b/],
+    [/\bdebito\b/, /\bdebito\b/],
+    [/\bdinheiro\b/, /\bdinheiro\b/],
+    [/\bboleto\b/, /\bboleto\b/],
+    [/\btransferencia\b|\bted\b|\bdoc\b/, /\btransferencia\b|\bted\b|\bdoc\b/],
   ];
 
   for (const [test, name] of rules) {
-    if (!test.test(lower)) continue;
-    const found = methods.find((method) => name.test(method.name));
+    if (!test.test(normalizedText)) continue;
+    const found = methods.find((method) => name.test(normalizeMatchText(method.name)));
     if (found) return found;
   }
   return undefined;
