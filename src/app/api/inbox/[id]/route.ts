@@ -46,7 +46,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
       category_id: body?.category_id ?? null,
       account_id: body?.account_id ?? null,
       method_id: body?.method_id ?? null,
-      status: body?.status ?? "confirmado",
+      status: body?.status ?? "previsto",
       source: "atalho",
     },
     user.dataUserId

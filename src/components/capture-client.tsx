@@ -36,9 +36,111 @@ function matchByName<T extends { name: string }>(items: T[], text: string): T | 
   );
 }
 
+function normalizeMatchText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const NAME_STOPWORDS = new Set([
+  "bank",
+  "banco",
+  "cartao",
+  "card",
+  "conta",
+  "credito",
+  "debito",
+  "pagamento",
+  "pix",
+  "do",
+  "da",
+  "de",
+  "dos",
+  "das",
+  "e",
+]);
+
+const METHOD_ALIASES: Array<{ tokens: string[]; patterns: RegExp[] }> = [
+  { tokens: ["nubank", "nu"], patterns: [/\bnubank\b/i, /\bnu\s*bank\b/i, /\bnu\b(?=.*(?:cartao|compra|pix|credito|debito|notificacao|app))/i] },
+  { tokens: ["c6", "c6 bank"], patterns: [/\bc6\b/i] },
+  { tokens: ["itau"], patterns: [/\bitau\b/i] },
+  { tokens: ["bradesco", "brad"], patterns: [/\bbradesco\b/i, /\bbrad\b/i] },
+  { tokens: ["santander"], patterns: [/\bsantander\b/i] },
+  { tokens: ["inter"], patterns: [/\bbanco inter\b/i, /\binter\b/i] },
+  { tokens: ["picpay"], patterns: [/\bpicpay\b/i, /\bpic pay\b/i] },
+  { tokens: ["banco do brasil", "bb"], patterns: [/\bbanco do brasil\b/i, /\bbb\b/i] },
+  { tokens: ["caixa"], patterns: [/\bcaixa\b/i, /\bcef\b/i] },
+  { tokens: ["mercado pago", "mercadopago"], patterns: [/\bmercado\s*pago\b/i] },
+  { tokens: ["carteira", "wallet", "apple wallet"], patterns: [/\bcarteira\b/i, /\bapple wallet\b/i, /\bwallet\b/i] },
+  { tokens: ["neon"], patterns: [/\bneon\b/i] },
+  { tokens: ["next"], patterns: [/\bnext\b/i] },
+  { tokens: ["will"], patterns: [/\bwill\s*bank\b/i] },
+  { tokens: ["xp"], patterns: [/\bxp\b/i] },
+  { tokens: ["btg"], patterns: [/\bbtg\b/i] },
+  { tokens: ["sicoob"], patterns: [/\bsicoob\b/i] },
+  { tokens: ["sicredi"], patterns: [/\bsicredi\b/i] },
+];
+
+function methodMatchScore(method: PaymentMethod, text: string): number {
+  const normalizedText = normalizeMatchText(text);
+  const normalizedName = normalizeMatchText(method.name);
+  if (!normalizedName) return 0;
+
+  let score = 0;
+
+  // Nome exato da forma no texto (ex.: "C6 Bank", "Nubank", "Itaú")
+  const namePattern = new RegExp(`\\b${normalizedName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+  if (namePattern.test(normalizedText)) {
+    score = Math.max(score, 100 + normalizedName.length);
+  } else if (normalizedName.length >= 3 && normalizedText.includes(normalizedName)) {
+    score = Math.max(score, 80 + normalizedName.length);
+  }
+
+  // Tokens significativos do nome (ex.: "C6" dentro de "C6 Bank")
+  const nameTokens = normalizedName.split(/\s+/).filter((token) => {
+    if (!token || NAME_STOPWORDS.has(token)) return false;
+    if (token.length >= 3) return true;
+    return token === "bb" || token === "xp" || /\d/.test(token);
+  });
+  for (const token of nameTokens) {
+    const tokenPattern = new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+    if (tokenPattern.test(normalizedText)) {
+      score = Math.max(score, 70 + token.length);
+    }
+  }
+
+  // Aliases conhecidos (ex.: app "Nubank" -> forma "Nu", app "Itaú Unibanco" -> "Itaú")
+  for (const group of METHOD_ALIASES) {
+    const methodMatchesGroup = group.tokens.some((token) => {
+      const normalizedToken = normalizeMatchText(token);
+      return (
+        normalizedName === normalizedToken ||
+        new RegExp(`\\b${normalizedToken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(normalizedName)
+      );
+    });
+    if (!methodMatchesGroup) continue;
+    if (group.patterns.some((pattern) => pattern.test(normalizedText))) {
+      score = Math.max(score, 90);
+    }
+  }
+
+  return score;
+}
+
 function matchMethod(methods: PaymentMethod[], text: string): PaymentMethod | undefined {
-  const direct = matchByName(methods, text);
-  if (direct) return direct;
+  let best: PaymentMethod | undefined;
+  let bestScore = 0;
+  for (const method of methods) {
+    const score = methodMatchScore(method, text);
+    if (score > bestScore) {
+      best = method;
+      bestScore = score;
+    }
+  }
+  if (best && bestScore >= 70) return best;
 
   const lower = text.toLowerCase();
   const rules: Array<[RegExp, RegExp]> = [
@@ -85,7 +187,7 @@ export function CaptureClient({
   const [categoryId, setCategoryId] = useState("");
   const [accountId, setAccountId] = useState("");
   const [methodId, setMethodId] = useState(() => defaultExpenseMethodId(methods));
-  const [status, setStatus] = useState<TxStatus>("confirmado");
+  const [status, setStatus] = useState<TxStatus>("previsto");
 
   const [pasteText, setPasteText] = useState(initialText);
   const [items, setItems] = useState<InboxItem[]>(inbox);
@@ -235,6 +337,7 @@ export function CaptureClient({
       setSaved(`${type === "receita" ? "Receita" : "Despesa"} de ${formatBRL(cents)} salva!`);
       setAmount("");
       setDescription("");
+      setStatus("previsto");
       amountRef.current?.focus();
       router.refresh();
       window.setTimeout(() => setSaved(null), 4000);
@@ -267,11 +370,13 @@ export function CaptureClient({
 
     if (nextType === "despesa") {
       const method = matchMethod(availableMethods, text);
-      setMethodId(method?.id ?? defaultExpenseMethodId(methods));
+      // Sem app/banco reconhecido, deixa "Sem forma" para o usuário escolher.
+      setMethodId(method?.id ?? "");
     } else {
       setMethodId("");
     }
 
+    setStatus("previsto");
     setError(null);
     amountRef.current?.focus();
   }
