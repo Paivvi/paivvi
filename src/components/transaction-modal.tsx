@@ -205,19 +205,19 @@ export function TransactionModal({
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Data">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Data" className="min-w-0">
             <input
-              className="input"
+              className="input min-w-0"
               type="date"
               value={date}
               onChange={(event) => setDate(event.target.value)}
               required
             />
           </Field>
-          <Field label="Status">
+          <Field label="Status" className="min-w-0">
             <select
-              className="select"
+              className="select min-w-0"
               value={status}
               onChange={(event) => setStatus(event.target.value as TxStatus)}
             >

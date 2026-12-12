@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { getDb } from "./db";
 import { CACHE_TAGS } from "./cache";
-import { cardInvoiceFor } from "./cards";
+import { cardInvoiceFor, cardInvoiceMonthForDueMonth } from "./cards";
 import {
   addMonths,
   formatBR,
@@ -231,8 +231,12 @@ async function loadCardOverview(
   month: string
 ): Promise<CardOverview> {
   const db = getDb();
-  const from = monthStart(addMonths(month, -1));
+  // O mês selecionado é o mês de vencimento da fatura. Para cartões que vencem
+  // depois do fechamento (ex.: fecha 25, vence 1), a fatura fechou no mês
+  // anterior, então buscamos compras com folga suficiente para os dois casos.
+  const from = monthStart(addMonths(month, -3));
   const to = monthEnd(month);
+  const previousMonth = addMonths(month, -1);
 
   const [methodRows, transactionRows, paidRows] = await Promise.all([
     db
@@ -256,13 +260,20 @@ async function loadCardOverview(
       .all<Row>(userId, from, to),
     db
       .prepare(
-        `SELECT * FROM card_payments WHERE user_id = ? AND month = ?`
+        `SELECT method_id, month, paid_at FROM card_payments
+         WHERE user_id = ? AND month IN (?, ?)`
       )
-      .all<{ method_id: string; paid_at: string }>(userId, month),
+      .all<{ method_id: string; month: string; paid_at: string }>(
+        userId,
+        month,
+        previousMonth
+      ),
   ]);
 
   const methodsById = new Map(methodRows.map((method) => [method.id, method]));
-  const paidByMethod = new Map(paidRows.map((row) => [row.method_id, row.paid_at]));
+  const paidByInvoice = new Map(
+    paidRows.map((row) => [`${row.method_id}|${row.month}`, row.paid_at])
+  );
 
   const visible = transactionRows
     .map(mapTransaction)
@@ -270,7 +281,8 @@ async function loadCardOverview(
       if (!row.method_id) return false;
       const method = methodsById.get(row.method_id);
       if (!method) return false;
-      return cardInvoiceFor(row.date, method).invoiceMonth === month;
+      const invoiceMonth = cardInvoiceMonthForDueMonth(month, method);
+      return cardInvoiceFor(row.date, method).invoiceMonth === invoiceMonth;
     });
 
   const cards: CardSummary[] = methodRows.map((method) => {
@@ -282,13 +294,14 @@ async function loadCardOverview(
     const previsto = items
       .filter((row) => row.status === "previsto")
       .reduce((acc, row) => acc + row.amount_cents, 0);
+    const invoiceMonth = cardInvoiceMonthForDueMonth(month, method);
     return {
       method,
       total,
       confirmed,
       previsto,
       count: items.length,
-      paidAt: paidByMethod.get(method.id) ?? null,
+      paidAt: paidByInvoice.get(`${method.id}|${invoiceMonth}`) ?? null,
     };
   });
 

@@ -15,6 +15,26 @@ function dateInMonth(month: string, day: number): string {
   return `${month}-${String(clampDay(day, month)).padStart(2, "0")}`;
 }
 
+function validDay(day: number | null | undefined): number | null {
+  return day && day >= 1 && day <= 31 ? day : null;
+}
+
+/**
+ * Mês da fatura (fechamento) correspondente ao mês de vencimento exibido.
+ * Ex.: cartão fecha dia 25 e vence dia 1 — a fatura que vence em dezembro
+ * fechou em novembro. Sem vencimento configurado, o mês exibido é o próprio
+ * mês da fatura.
+ */
+export function cardInvoiceMonthForDueMonth(
+  month: string,
+  method: Pick<PaymentMethod, "closing_day" | "due_day"> | null | undefined
+): string {
+  const closingDay = validDay(method?.closing_day);
+  const dueDay = validDay(method?.due_day);
+  if (!dueDay) return month;
+  return closingDay && dueDay < closingDay ? addMonths(month, -1) : month;
+}
+
 /**
  * Regra padrão de cartão:
  * - compra até o dia de fechamento entra na fatura do mês da compra;

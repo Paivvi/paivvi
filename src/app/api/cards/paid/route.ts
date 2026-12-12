@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { CACHE_TAGS, revalidateData } from "@/lib/cache";
 import { getDb } from "@/lib/db";
 import { addMonths, monthEnd, monthStart } from "@/lib/dates";
-import { cardInvoiceFor } from "@/lib/cards";
+import { cardInvoiceFor, cardInvoiceMonthForDueMonth } from "@/lib/cards";
 import type { PaymentMethod } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -29,12 +29,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Cartão não encontrado." }, { status: 404 });
   }
 
+  // O cliente envia o mês de vencimento exibido na tela de Cartões. O registro
+  // de fatura paga continua sendo guardado pelo mês de fechamento (invoice_month).
+  const invoiceMonth = cardInvoiceMonthForDueMonth(month, method);
+
   if (!paid) {
     await db
       .prepare(
         "DELETE FROM card_payments WHERE user_id = ? AND method_id = ? AND month = ?"
       )
-      .run(user.dataUserId, methodId, month);
+      .run(user.dataUserId, methodId, invoiceMonth);
     revalidateData(CACHE_TAGS.transactions, CACHE_TAGS.cards);
     return NextResponse.json({ ok: true, confirmed: 0 });
   }
@@ -48,11 +52,11 @@ export async function POST(request: Request) {
     .all<{ id: string; date: string }>(
       user.dataUserId,
       methodId,
-      monthStart(addMonths(month, -1)),
-      monthEnd(month)
+      monthStart(addMonths(invoiceMonth, -1)),
+      monthEnd(invoiceMonth)
     );
   const invoiceIds = candidates
-    .filter((row) => cardInvoiceFor(row.date, method).invoiceMonth === month)
+    .filter((row) => cardInvoiceFor(row.date, method).invoiceMonth === invoiceMonth)
     .map((row) => row.id);
 
   await db
@@ -65,7 +69,7 @@ export async function POST(request: Request) {
     .run(
       user.dataUserId,
       methodId,
-      month,
+      invoiceMonth,
       new Date().toISOString()
     );
 

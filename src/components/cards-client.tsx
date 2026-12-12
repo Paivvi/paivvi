@@ -60,8 +60,8 @@ export function CardsClient({
     const card = overview.cards.find((item) => item.method.id === methodId);
     const label = card?.method.name ?? "este cartão";
     const message = paid
-      ? `Marcar a fatura de ${label} em ${monthLabelLong(overview.month)} como paga?\n\nOs lançamentos previstos deste cartão no mês serão confirmados.`
-      : `Desmarcar a fatura de ${label} como paga? Os lançamentos já confirmados continuam confirmados.`;
+      ? `Marcar a fatura de ${label} com vencimento em ${monthLabelLong(overview.month)} como paga?\n\nOs lançamentos previstos deste cartão na fatura serão confirmados.`
+      : `Desmarcar a fatura de ${label} com vencimento em ${monthLabelLong(overview.month)} como paga? Os lançamentos já confirmados continuam confirmados.`;
     if (!window.confirm(message)) return;
 
     setBusy(methodId);
@@ -186,7 +186,8 @@ export function CardsClient({
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Cartões</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {monthLabelLong(overview.month)} · {formatBRL(overview.total)} no total
+            Faturas com vencimento em {monthLabelLong(overview.month)} ·{" "}
+            {formatBRL(overview.total)} no total
             {overview.previsto > 0 ? ` · ${formatBRL(overview.previsto)} previsto` : ""}
           </p>
         </div>
@@ -205,7 +206,7 @@ export function CardsClient({
             value={overview.month}
             onChange={(event) => event.target.value && goMonth(event.target.value)}
             className="w-[150px] rounded-lg border-0 bg-transparent px-1 py-1 text-center text-xs font-semibold text-slate-700 outline-none"
-            aria-label="Mês da fatura"
+            aria-label="Mês de vencimento da fatura"
           />
           <button
             type="button"
@@ -310,7 +311,7 @@ export function CardsClient({
         <Card className="overflow-hidden">
           <CardHeader
             title="Lançamentos dos cartões"
-            subtitle={`Despesas de ${monthLabelLong(overview.month)} · agrupadas por cartão e ordenadas por data`}
+            subtitle={`Despesas da fatura com vencimento em ${monthLabelLong(overview.month)} · agrupadas por cartão e ordenadas pela data da compra`}
             action={<Badge tone="brand">{overview.transactions.length}</Badge>}
           />
           <div className="hidden overflow-x-auto md:block">
@@ -501,9 +502,10 @@ export function CardsClient({
 
       {groups.length > 0 ? (
         <p className="px-1 text-[11px] leading-relaxed text-slate-500">
-          A fatura usa o dia de fechamento do cartão: compras até o fechamento entram na fatura do
-          mês; depois dele, vão para a fatura seguinte. O vencimento aparece na fatura
-          correspondente. Ao marcar como paga, os previstos daquela fatura são confirmados.
+          A tela mostra as faturas pelo mês de pagamento. Compras até o fechamento entram na fatura
+          do mês; depois dele, vão para a fatura seguinte. Ex.: fecha dia 25 e vence dia 1 — a
+          fatura que vence em dezembro reúne as compras de 26 de outubro a 25 de novembro. Ao
+          marcar como paga, os previstos daquela fatura são confirmados.
         </p>
       ) : null}
 
