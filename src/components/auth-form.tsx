@@ -66,7 +66,7 @@ function PasswordInput({
   );
 }
 
-export function AuthForm() {
+export function AuthForm({ initialInvite }: { initialInvite?: string }) {
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -161,7 +161,9 @@ export function AuthForm() {
         setError(data.error ?? "Não foi possível concluir. Tente novamente.");
         return;
       }
-      window.location.href = "/";
+      window.location.href = initialInvite
+        ? `/config?convite=${encodeURIComponent(initialInvite)}`
+        : "/";
     } catch {
       setError("Falha de conexão. Tente novamente.");
     } finally {
@@ -279,6 +281,13 @@ export function AuthForm() {
 
             <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
             <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+
+            {initialInvite && (mode === "login" || mode === "register") ? (
+              <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-medium leading-relaxed text-brand-800">
+                Você recebeu um convite de família. Entre ou crie a conta com o{" "}
+                <strong>mesmo e-mail</strong> do convite para aceitar.
+              </div>
+            ) : null}
 
             <form
               className="mt-6 space-y-4"

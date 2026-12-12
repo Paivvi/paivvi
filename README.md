@@ -50,42 +50,51 @@ pessoais e **não ficam no repositório**. Para criar outra conta, use “Criar 
 ela começa com categorias, contas e formas de pagamento padrão e dados isolados por
 `user_id`.
 
-### Recuperação de senha por e-mail (grátis)
+### E-mail: recuperação de senha e convite de família (grátis)
 
-O fluxo é: **Esqueci minha senha** → recebe um código de 6 dígitos no e-mail → informa o
-código + nova senha.
+Os dois fluxos usam o **Gmail da sua conta Google**, através de um **Google Apps
+Script**. Não precisa de domínio próprio nem de provedor pago. O código do script está
+em `scripts/google-apps-script-mail.gs`.
 
-Para enviar o e-mail, o app usa o **Resend** (API HTTP). Sem configuração, o código é
-apenas exibido no **terminal do servidor** (modo de desenvolvimento).
-
-1. Crie uma conta grátis em https://resend.com
-2. Crie uma API Key
-3. Crie um arquivo `.env.local` na raiz do projeto:
+1. Abra https://script.google.com → **Novo projeto**.
+2. Apague o `Code.gs` e cole o conteúdo de `scripts/google-apps-script-mail.gs`.
+3. Troque `SECRET` por um segredo longo e aleatório.
+4. Rode a função `testarEnvio` para autorizar o Gmail.
+5. **Implantar → Nova implantação → App da Web**:
+   - Executar como: **Eu**
+   - Quem tem acesso: **Qualquer pessoa**
+6. Copie a URL terminada em `/exec` e configure no `.env.local`:
 
 ```env
-RESEND_API_KEY=re_sua_chave_aqui
-MAIL_FROM=Paivvi <onboarding@resend.dev>
+MAIL_WEBHOOK_URL=https://script.google.com/macros/s/SEU_ID/exec
+MAIL_WEBHOOK_SECRET=o_mesmo_SECRET_do_script
+MAIL_FROM_NAME=Paivvi
+APP_URL=http://localhost:3000
 ```
 
-> **Importante (plano grátis):** com o remetente `onboarding@resend.dev` o Resend só
-> entrega para o **seu próprio e-mail** (o da conta Resend). Para enviar para qualquer
-> pessoa, verifique um domínio seu no Resend (grátis) e troque `MAIL_FROM` para um
-> endereço desse domínio, ex.: `Paivvi <no-reply@seudominio.com>`.
+Sem essas variáveis, o código de recuperação/convite apenas aparece no **terminal do
+servidor** (modo de desenvolvimento). Em produção, configure as mesmas variáveis na
+Vercel e faça um novo deploy.
 
-O código vale por 15 minutos, é de uso único e fica salvo apenas como hash.
+> **Limite:** conta Gmail comum envia até **100 destinatários por dia**. É Gmail pessoal
+> usado por um app — em volume baixo funciona bem, mas não é garantido para escala.
+
+O código de recuperação vale por 15 minutos, é de uso único e fica salvo apenas como
+hash. O convite de família não expira sozinho: vale até ser usado ou cancelado.
 
 ### Família (compartilhar os mesmos dados)
 
-Em **Ajustes → Família**, o dono informa o e-mail da pessoa. O app gera um
-**código secreto de convite**. A pessoa:
+Em **Ajustes → Família**, o dono informa o e-mail da pessoa. O app gera um **código
+secreto de convite** e **envia um e-mail** com o link do site e o código. A pessoa:
 
-1. cria/entra na conta **com o mesmo e-mail** do convite;
-2. abre **Ajustes → Família → Recebeu um convite?** e cola o código.
+1. abre o link do e-mail (ou o app) e cria/entra na conta **com o mesmo e-mail** do convite;
+2. confere o código em **Ajustes → Família → Recebeu um convite?** e toca em **Aceitar**.
 
 A partir daí os dois veem e editam os mesmos lançamentos, contas, categorias e cartões.
-O código é necessário porque o cadastro ainda não confirma posse do e-mail; sem ele,
-alguém poderia criar uma conta com o e-mail convidado e entrar na família. O código
-deve ser enviado por WhatsApp, SMS ou e-mail.
+Se o e-mail não chegar (spam, cota diária etc.), o dono pode copiar o código na tela e
+enviar por WhatsApp/SMS. O código é necessário porque o cadastro ainda não confirma posse
+do e-mail; sem ele, alguém poderia criar uma conta com o e-mail convidado e entrar na
+família.
 
 Para entrar, a conta da pessoa **não pode ter lançamentos próprios** (os dados dela
 seriam escondidos). Use uma conta nova; se ela já usava o app, exporte/limpe antes ou
@@ -159,15 +168,17 @@ O app já está estruturado para **Neon (Postgres) + Vercel**:
 3. Na Vercel, importe o repositório do GitHub e configure as variáveis:
    - `DATABASE_URL` (pooled, com `-pooler`)
    - `DATABASE_URL_UNPOOLED` (direta)
-   - `RESEND_API_KEY`
-   - `MAIL_FROM`
+   - `MAIL_WEBHOOK_URL` (Apps Script)
+   - `MAIL_WEBHOOK_SECRET` (Apps Script)
+   - `MAIL_FROM_NAME` (opcional)
+   - `APP_URL` (links dos e-mails)
    - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (push)
    - `VAPID_PRIVATE_KEY` (push)
    - `VAPID_SUBJECT` (ex.: `mailto:seu-email@exemplo.com`)
    - `CRON_SECRET` (segredo do Cron da Vercel)
 4. Deploy. O Next.js é detectado automaticamente; não precisa de build command extra.
-5. Depois do primeiro deploy, ajuste `MAIL_FROM` e o domínio no Resend se quiser
-   enviar recuperação de senha para outras pessoas.
+5. Para e-mail, siga a seção **“E-mail: recuperação de senha e convite de família”**
+   (Apps Script) e configure `MAIL_WEBHOOK_URL`, `MAIL_WEBHOOK_SECRET` e `APP_URL`.
 6. O arquivo `vercel.json` agenda o aviso diário às **12:00 UTC** (09:00 em Brasília).
    A Vercel envia `Authorization: Bearer $CRON_SECRET` automaticamente para o Cron.
 

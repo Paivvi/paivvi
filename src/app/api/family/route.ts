@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { acceptFamilyInvite } from "@/lib/family";
+import { sendFamilyInvite } from "@/lib/mail";
 import { isValidEmail, normalizeEmail } from "@/lib/validation";
+
+// O envio passa pelo Apps Script (Gmail), que pode levar alguns segundos.
+export const maxDuration = 30;
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -61,7 +65,21 @@ export async function POST(request: Request) {
     )
     .run(crypto.randomUUID(), user.dataUserId, email, token);
 
-  return NextResponse.json({ ok: true, invited: true, token, email });
+  const appUrl = (process.env.APP_URL?.trim() || new URL(request.url).origin).replace(/\/+$/, "");
+  const mail = await sendFamilyInvite({
+    to: email,
+    ownerName: user.name,
+    code: token,
+    appUrl,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    invited: true,
+    token,
+    email,
+    emailSent: mail.sent,
+  });
 }
 
 export async function PATCH(request: Request) {

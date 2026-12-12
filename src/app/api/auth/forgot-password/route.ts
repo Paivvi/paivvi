@@ -7,6 +7,9 @@ import type { User } from "@/lib/types";
 
 const RESET_TTL_MINUTES = 15;
 
+// O envio passa pelo Apps Script (Gmail), que pode levar alguns segundos.
+export const maxDuration = 30;
+
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const email = normalizeEmail(body?.email);
@@ -57,7 +60,8 @@ export async function POST(request: Request) {
     )
     .run(id, user.id, hashPassword(code), expiresAt);
 
-  await sendPasswordResetCode({ to: user.email, name: user.name, code });
+  const appUrl = (process.env.APP_URL?.trim() || new URL(request.url).origin).replace(/\/+$/, "");
+  await sendPasswordResetCode({ to: user.email, name: user.name, code, appUrl });
 
   return NextResponse.json(generic);
 }

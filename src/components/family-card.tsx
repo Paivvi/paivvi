@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -29,11 +29,21 @@ export function FamilyCard({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [inviteCode, setInviteCode] = useState<{ email: string; token: string } | null>(null);
+  const [inviteCode, setInviteCode] = useState<{
+    email: string;
+    token: string;
+    emailSent: boolean;
+  } | null>(null);
   const [code, setCode] = useState("");
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+
+  // Links de convite (e-mail) chegam como /config?convite=CÓDIGO.
+  useEffect(() => {
+    const invite = new URLSearchParams(window.location.search).get("convite");
+    if (invite?.trim()) setCode(invite.trim().toUpperCase());
+  }, []);
 
   async function invite(event: React.FormEvent) {
     event.preventDefault();
@@ -50,14 +60,24 @@ export function FamilyCard({
         error?: string;
         token?: string;
         email?: string;
+        emailSent?: boolean;
       };
       if (!res.ok || !data.token) {
         setError(data.error ?? "Não foi possível convidar.");
         return;
       }
-      setInviteCode({ email: data.email ?? email, token: data.token });
+      const invitedEmail = data.email ?? email;
+      setInviteCode({
+        email: invitedEmail,
+        token: data.token,
+        emailSent: Boolean(data.emailSent),
+      });
       setEmail("");
-      setNotice("Convite criado. Envie o código abaixo para a pessoa.");
+      setNotice(
+        data.emailSent
+          ? `Convite enviado por e-mail para ${invitedEmail}. O código também está abaixo.`
+          : "Convite criado, mas o e-mail não pôde ser enviado. Copie o código abaixo e envie para a pessoa."
+      );
       router.refresh();
     } catch {
       setError("Falha de conexão. Tente novamente.");
@@ -306,7 +326,8 @@ export function FamilyCard({
               </Button>
             </form>
             <p className="text-[11px] leading-relaxed text-slate-500">
-              A pessoa deve entrar com este mesmo e-mail e colar o código em{" "}
+              Enviamos o convite por e-mail com o link e o código. A pessoa deve entrar com este
+              mesmo e-mail e confirmar em{" "}
               <strong className="text-slate-600">Ajustes → Família → Recebeu um convite?</strong> O
               código é secreto: só quem receber consegue entrar. Depois, os dados passam a ser
               compartilhados nos dois sentidos.
@@ -336,7 +357,9 @@ export function FamilyCard({
                   </Button>
                 </div>
                 <p className="mt-1.5 text-[10px] text-brand-800">
-                  Envie por WhatsApp, SMS ou e-mail. O código não aparece para mais ninguém.
+                  {inviteCode.emailSent
+                    ? "Também enviamos este código para o e-mail do convite. O código não aparece para mais ninguém."
+                    : "Envie por WhatsApp, SMS ou e-mail. O código não aparece para mais ninguém."}
                 </p>
               </div>
             ) : null}
