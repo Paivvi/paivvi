@@ -42,6 +42,13 @@ const EFFECTIVE_DATE_SQL = `CASE
   ELSE t.date
 END`;
 
+/**
+ * Contas marcadas como "fora do saldo geral" (VA/VR e afins) não entram nos
+ * totais gerais nem nas previsões. Elas continuam visíveis em Saldos por Conta,
+ * nos lançamentos e no gráfico de gastos por forma de pagamento.
+ */
+const GENERAL_ACCOUNT_SQL = `COALESCE(a.include_in_total, 1) <> 0`;
+
 function mapTransaction(row: Row): TransactionView {
   return {
     id: String(row.id),
@@ -166,9 +173,11 @@ export async function getDueToday(userId: string): Promise<DueToday> {
                 COALESCE(SUM(t.amount_cents), 0)::bigint AS total
          FROM transactions t
          LEFT JOIN payment_methods m ON m.id = t.method_id
+         LEFT JOIN accounts a ON a.id = t.account_id
          WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'previsto'
            AND t.date = ?
            AND (m.id IS NULL OR m.is_credit_card = 0)
+           AND ${GENERAL_ACCOUNT_SQL}
        ),
        card_invoices AS (
          SELECT t.method_id, t.invoice_month,
@@ -495,7 +504,9 @@ async function loadDashboard(
         `SELECT t.type, t.status, SUM(t.amount_cents) AS total
          FROM transactions t
          LEFT JOIN payment_methods m ON m.id = t.method_id
+         LEFT JOIN accounts a ON a.id = t.account_id
          WHERE t.user_id = ? AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
+           AND ${GENERAL_ACCOUNT_SQL}
          GROUP BY t.type, t.status`
       )
       .all<{ type: TxType; status: string; total: number }>(userId, from, to),
@@ -504,7 +515,9 @@ async function loadDashboard(
         `SELECT substr(${EFFECTIVE_DATE_SQL}, 1, 7) AS month, t.type, SUM(t.amount_cents) AS total
          FROM transactions t
          LEFT JOIN payment_methods m ON m.id = t.method_id
+         LEFT JOIN accounts a ON a.id = t.account_id
          WHERE t.user_id = ? AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
+           AND ${GENERAL_ACCOUNT_SQL}
          GROUP BY 1, t.type`
       )
       .all<{ month: string; type: TxType; total: number }>(
@@ -517,8 +530,10 @@ async function loadDashboard(
         `SELECT substr(${EFFECTIVE_DATE_SQL}, 1, 7) AS month, t.type, SUM(t.amount_cents) AS total
          FROM transactions t
          LEFT JOIN payment_methods m ON m.id = t.method_id
+         LEFT JOIN accounts a ON a.id = t.account_id
          WHERE t.user_id = ? AND t.status = 'confirmado'
            AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
+           AND ${GENERAL_ACCOUNT_SQL}
          GROUP BY 1, t.type`
       )
       .all<{ month: string; type: TxType; total: number }>(userId, chartFrom, chartTo),
@@ -529,12 +544,16 @@ async function loadDashboard(
          FROM transactions t
          LEFT JOIN categories c ON c.id = t.category_id
          LEFT JOIN payment_methods m ON m.id = t.method_id
+         LEFT JOIN accounts a ON a.id = t.account_id
          WHERE t.user_id = ? AND t.type = 'despesa' AND t.status = 'confirmado'
            AND ${EFFECTIVE_DATE_SQL} >= ? AND ${EFFECTIVE_DATE_SQL} <= ?
+           AND ${GENERAL_ACCOUNT_SQL}
          GROUP BY c.id, c.name, c.color
          ORDER BY total DESC`
       )
       .all<{ id: string; name: string; color: string; total: number }>(userId, from, to),
+    // Por forma de pagamento continua incluindo VA/VR: é o detalhamento onde
+    // essas contas devem aparecer, mesmo fora do saldo geral.
     db
       .prepare(
         `SELECT COALESCE(m.name, a.name, 'Sem forma') AS name, SUM(t.amount_cents) AS total
@@ -573,6 +592,7 @@ async function loadDashboard(
          LEFT JOIN accounts a ON a.id = t.account_id
          LEFT JOIN payment_methods m ON m.id = t.method_id
          WHERE t.user_id = ? AND t.status = 'previsto' AND ${EFFECTIVE_DATE_SQL} >= ?
+           AND ${GENERAL_ACCOUNT_SQL}
          ORDER BY display_date ASC
          LIMIT 8`
       )

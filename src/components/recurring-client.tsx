@@ -91,11 +91,20 @@ export function RecurringClient({
   const income = rules.filter((rule) => rule.type === "receita");
   const expenses = rules.filter((rule) => rule.type === "despesa");
   const activeRules = rules.filter((rule) => rule.active === 1);
+
+  const excludedAccountIds = new Set(
+    accounts.filter((account) => account.include_in_total === 0).map((account) => account.id)
+  );
+  const isGeneralRule = (rule: RecurringRule) =>
+    !rule.account_id || !excludedAccountIds.has(rule.account_id);
+  const summaryActiveRules = activeRules.filter(isGeneralRule);
+  const excludedActiveCount = activeRules.length - summaryActiveRules.length;
+
   const activeIncomeTotal = income
-    .filter((rule) => rule.active === 1)
+    .filter((rule) => rule.active === 1 && isGeneralRule(rule))
     .reduce((acc, rule) => acc + rule.amount_cents, 0);
   const activeExpenseTotal = expenses
-    .filter((rule) => rule.active === 1)
+    .filter((rule) => rule.active === 1 && isGeneralRule(rule))
     .reduce((acc, rule) => acc + rule.amount_cents, 0);
   const activeBalance = activeIncomeTotal - activeExpenseTotal;
   const launchYear = launchMonth.slice(0, 4);
@@ -265,7 +274,11 @@ export function RecurringClient({
           <p className="mt-0.5 truncate text-[11px] text-slate-500">
             {formatBRL(rule.amount_cents)} · todo mês
             {category ? ` · ${category.name}` : ""}
-            {account ? ` · ${account.name}` : ""}
+            {account
+              ? ` · ${account.name}${
+                  account.include_in_total === 0 ? " (fora do saldo)" : ""
+                }`
+              : ""}
             {rule.type === "despesa" && method ? ` · ${method.name}` : ""}
           </p>
         </div>
@@ -348,8 +361,13 @@ export function RecurringClient({
               <div>
                 <p className="text-sm font-semibold text-slate-800">Resumo das recorrências</p>
                 <p className="text-[11px] text-slate-500">
-                  {activeRules.length} conta{activeRules.length === 1 ? "" : "s"} ativa
-                  {activeRules.length === 1 ? "" : "s"} · valores mensais
+                  {summaryActiveRules.length} conta
+                  {summaryActiveRules.length === 1 ? "" : "s"} ativa
+                  {summaryActiveRules.length === 1 ? "" : "s"} no saldo geral
+                  {excludedActiveCount > 0
+                    ? ` · ${excludedActiveCount} fora do saldo`
+                    : ""}{" "}
+                  · valores mensais
                 </p>
               </div>
             </div>

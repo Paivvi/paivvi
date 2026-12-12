@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownCircle,
@@ -185,15 +185,36 @@ export function TransactionsClient({
     return result;
   }, [rows, query, month, type, category, status, fixedType]);
 
+  const excludedAccountIds = useMemo(
+    () =>
+      new Set(
+        lookupAccounts
+          .filter((account) => account.include_in_total === 0)
+          .map((account) => account.id)
+      ),
+    [lookupAccounts]
+  );
+
+  const isExcludedAccount = useCallback(
+    (tx: TransactionRow) =>
+      Boolean(tx.account_id && excludedAccountIds.has(tx.account_id)),
+    [excludedAccountIds]
+  );
+
   const totals = useMemo(() => {
     let receitas = 0;
     let despesas = 0;
+    let excludedCount = 0;
     for (const tx of filtered) {
+      if (isExcludedAccount(tx)) {
+        excludedCount += 1;
+        continue;
+      }
       if (tx.type === "receita") receitas += tx.amount_cents;
       else despesas += tx.amount_cents;
     }
-    return { receitas, despesas };
-  }, [filtered]);
+    return { receitas, despesas, excludedCount };
+  }, [filtered, isExcludedAccount]);
 
   const visibleRows = filtered.slice(0, visible);
   const hasFilters = Boolean(
@@ -411,6 +432,13 @@ export function TransactionsClient({
               <span>Despesas {formatBRL(totals.despesas)}</span>
             </>
           )}
+          {totals.excludedCount > 0 ? (
+            <span className="text-[10px] text-slate-400">
+              {totals.excludedCount} lançamento{totals.excludedCount === 1 ? "" : "s"} de
+              conta{totals.excludedCount === 1 ? "" : "s"} fora do saldo geral não
+              entra{totals.excludedCount === 1 ? "" : "m"} nos totais.
+            </span>
+          ) : null}
           {hasFilters ? (
             <button
               type="button"
@@ -553,6 +581,7 @@ export function TransactionsClient({
                     </td>
                     <td className="px-3 py-3 text-xs text-slate-500">
                       {tx.account_name ?? "—"}
+                      {isExcludedAccount(tx) ? " · fora do saldo" : ""}
                       {tx.type === "despesa" && tx.method_name ? ` · ${tx.method_name}` : ""}
                     </td>
                     <td className="px-3 py-3">
@@ -625,7 +654,11 @@ export function TransactionsClient({
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-slate-500">
                         {formatBR(displayDateOf(tx))} · {tx.category_name ?? "Sem categoria"}
-                        {tx.account_name ? ` · ${tx.account_name}` : ""}
+                        {tx.account_name
+                          ? ` · ${tx.account_name}${
+                              isExcludedAccount(tx) ? " (fora do saldo)" : ""
+                            }`
+                          : ""}
                       </p>
                       {isCardShifted(tx) ? (
                         <p className="mt-0.5 truncate text-[10px] text-slate-400">

@@ -36,12 +36,19 @@ export default async function DashboardPage({
   const data = await getDashboard(user.dataUserId, params.p ?? "mes");
   const firstName = user.name.split(/\s+/)[0] || user.name;
   const visibleBalances = data.balances.filter(({ balance }) => balance !== 0);
+  const mainVisibleBalances = visibleBalances.filter(
+    ({ account }) => account.include_in_total !== 0
+  );
+  const excludedVisibleBalances = visibleBalances.filter(
+    ({ account }) => account.include_in_total === 0
+  );
+  const displayBalances = [...mainVisibleBalances, ...excludedVisibleBalances];
 
   const kpis = [
     {
       label: "Saldo em contas",
       value: data.totalBalance,
-      hint: `${visibleBalances.length} conta${visibleBalances.length === 1 ? "" : "s"} com saldo`,
+      hint: `${mainVisibleBalances.length} conta${mainVisibleBalances.length === 1 ? "" : "s"} do saldo geral`,
       href: "/contas",
       icon: Wallet,
       iconClass: "bg-brand-50 text-brand-600",
@@ -162,7 +169,7 @@ export default async function DashboardPage({
           <div>
             <p className="text-xs font-semibold text-slate-700">Previsão dos próximos meses</p>
             <p className="text-[11px] text-slate-500">
-              Receitas e despesas confirmadas ou previstas, mês a mês
+              Receitas e despesas confirmadas ou previstas nas contas do saldo geral
             </p>
           </div>
         </div>
@@ -231,7 +238,7 @@ export default async function DashboardPage({
             <Card className="xl:col-span-2">
               <CardHeader
                 title="Fluxo mensal"
-                subtitle="Receitas, despesas e saldo mês a mês"
+                subtitle="Receitas, despesas e saldo mês a mês · saldo geral"
                 action={<Badge tone="brand">confirmados</Badge>}
               />
               <div className="px-2 pb-3 pt-4 sm:px-4">
@@ -239,7 +246,10 @@ export default async function DashboardPage({
               </div>
             </Card>
             <Card>
-              <CardHeader title="Gastos por categoria" subtitle="Despesas confirmadas no período" />
+              <CardHeader
+                title="Gastos por categoria"
+                subtitle="Despesas confirmadas no período · saldo geral"
+              />
               <div className="p-5 pt-3">
                 <CategoryDonut data={data.byCategory} />
               </div>
@@ -268,7 +278,7 @@ export default async function DashboardPage({
                 }
               />
               <ul className="space-y-3 p-5 pt-4">
-                {visibleBalances.slice(0, 7).map(({ account, balance }) => (
+                {displayBalances.slice(0, 7).map(({ account, balance }) => (
                   <li key={account.id}>
                     <div className="flex items-center justify-between gap-3 text-xs">
                       <span className="min-w-0 truncate font-medium text-slate-700">
@@ -285,13 +295,14 @@ export default async function DashboardPage({
                           style={{ width: `${Math.max(4, (Math.abs(balance) / maxBalance) * 100)}%` }}
                         />
                       </div>
-                      <span className="w-16 text-right text-[10px] text-slate-500">
+                      <span className="w-24 text-right text-[10px] text-slate-500">
                         {ACCOUNT_KIND_LABEL[account.kind] ?? account.kind}
+                        {account.include_in_total === 0 ? " · fora do saldo" : ""}
                       </span>
                     </div>
                   </li>
                 ))}
-                {visibleBalances.length === 0 ? (
+                {displayBalances.length === 0 ? (
                   <li className="py-4 text-center text-xs text-slate-500">
                     Nenhuma conta com saldo no momento.
                   </li>
@@ -304,7 +315,7 @@ export default async function DashboardPage({
             <Card>
               <CardHeader
                 title="Próximos lançamentos"
-                subtitle="Previstos a partir de hoje"
+                subtitle="Previstos a partir de hoje · saldo geral"
                 action={<Badge tone="amber">previstos</Badge>}
               />
               <ul className="divide-y divide-slate-100 px-2 pb-2 pt-2">
