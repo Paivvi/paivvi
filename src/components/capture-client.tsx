@@ -29,13 +29,6 @@ import type {
   TxType,
 } from "@/lib/types";
 
-function matchByName<T extends { name: string }>(items: T[], text: string): T | undefined {
-  const lower = text.toLowerCase();
-  return items.find(
-    (item) => item.name.trim().length >= 3 && lower.includes(item.name.trim().toLowerCase())
-  );
-}
-
 function normalizeMatchText(value: string): string {
   return value
     .normalize("NFD")
@@ -43,6 +36,10 @@ function normalizeMatchText(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const NAME_STOPWORDS = new Set([
@@ -84,6 +81,61 @@ const METHOD_ALIASES: Array<{ tokens: string[]; patterns: RegExp[] }> = [
   { tokens: ["sicredi"], patterns: [/\bsicredi\b/i] },
 ];
 
+function matchByName<T extends { name: string }>(items: T[], text: string): T | undefined {
+  const normalizedText = normalizeMatchText(text);
+  let best: T | undefined;
+  let bestScore = 0;
+
+  for (const item of items) {
+    const name = normalizeMatchText(item.name);
+    if (!name) continue;
+
+    let score = 0;
+
+    if (name.length >= 3) {
+      if (new RegExp(`\\b${escapeRegExp(name)}\\b`, "i").test(normalizedText)) {
+        score = Math.max(score, 100 + name.length);
+      } else if (normalizedText.includes(name)) {
+        score = Math.max(score, 80 + name.length);
+      }
+    }
+
+    // Tokens significativos do nome (ex.: "Nubank" em "Conta Nubank").
+    const tokens = name.split(/\s+/).filter((token) => {
+      if (!token || NAME_STOPWORDS.has(token)) return false;
+      if (token.length >= 3) return true;
+      return token === "bb" || token === "xp" || /\d/.test(token);
+    });
+    for (const token of tokens) {
+      if (new RegExp(`\\b${escapeRegExp(token)}\\b`, "i").test(normalizedText)) {
+        score = Math.max(score, 65 + token.length);
+      }
+    }
+
+    // Apelidos de banco (ex.: conta "Nu" reconhecida na notificação "Nubank").
+    for (const group of METHOD_ALIASES) {
+      const itemMatchesGroup = group.tokens.some((token) => {
+        const normalizedToken = normalizeMatchText(token);
+        return (
+          name === normalizedToken ||
+          new RegExp(`\\b${escapeRegExp(normalizedToken)}\\b`, "i").test(name)
+        );
+      });
+      if (!itemMatchesGroup) continue;
+      if (group.patterns.some((pattern) => pattern.test(normalizedText))) {
+        score = Math.max(score, 90);
+      }
+    }
+
+    if (score > bestScore) {
+      best = item;
+      bestScore = score;
+    }
+  }
+
+  return best && bestScore >= 65 ? best : undefined;
+}
+
 function methodMatchScore(method: PaymentMethod, text: string): number {
   const normalizedText = normalizeMatchText(text);
   const normalizedName = normalizeMatchText(method.name);
@@ -92,7 +144,7 @@ function methodMatchScore(method: PaymentMethod, text: string): number {
   let score = 0;
 
   // Nome exato da forma no texto (ex.: "C6 Bank", "Nubank", "Itaú")
-  const namePattern = new RegExp(`\\b${normalizedName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+  const namePattern = new RegExp(`\\b${escapeRegExp(normalizedName)}\\b`, "i");
   if (namePattern.test(normalizedText)) {
     score = Math.max(score, 100 + normalizedName.length);
   } else if (normalizedName.length >= 3 && normalizedText.includes(normalizedName)) {
@@ -106,7 +158,7 @@ function methodMatchScore(method: PaymentMethod, text: string): number {
     return token === "bb" || token === "xp" || /\d/.test(token);
   });
   for (const token of nameTokens) {
-    const tokenPattern = new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+    const tokenPattern = new RegExp(`\\b${escapeRegExp(token)}\\b`, "i");
     if (tokenPattern.test(normalizedText)) {
       score = Math.max(score, 70 + token.length);
     }
@@ -118,7 +170,7 @@ function methodMatchScore(method: PaymentMethod, text: string): number {
       const normalizedToken = normalizeMatchText(token);
       return (
         normalizedName === normalizedToken ||
-        new RegExp(`\\b${normalizedToken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(normalizedName)
+        new RegExp(`\\b${escapeRegExp(normalizedToken)}\\b`, "i").test(normalizedName)
       );
     });
     if (!methodMatchesGroup) continue;
@@ -133,13 +185,6 @@ function methodMatchScore(method: PaymentMethod, text: string): number {
 function matchMethod(methods: PaymentMethod[], text: string): PaymentMethod | undefined {
   const normalizedText = normalizeMatchText(text);
 
-  // Pix não entra na fatura do cartão: usa "À vista" (disponível para todos).
-  // A checagem ignora maiúsculas/minúsculas e acentos.
-  if (/\bpix\b/.test(normalizedText)) {
-    const cash = methods.find((method) => isCashMethod(method));
-    if (cash) return cash;
-  }
-
   let best: PaymentMethod | undefined;
   let bestScore = 0;
   for (const method of methods) {
@@ -151,10 +196,9 @@ function matchMethod(methods: PaymentMethod[], text: string): PaymentMethod | un
   }
   if (best && bestScore >= 70) return best;
 
-  // Mesma normalização para cartão/crédito/débito (ex.: "CARTÃO", "Cartao").
+  // Mesma normalização para crédito/cartão (ex.: "CRÉDITO", "Cartao").
   const rules: Array<[RegExp, RegExp]> = [
     [/\bcredito\b/, /\bcredito\b/],
-    [/\bdebito\b/, /\bdebito\b/],
     [/\bdinheiro\b/, /\bdinheiro\b/],
     [/\bboleto\b/, /\bboleto\b/],
     [/\btransferencia\b|\bted\b|\bdoc\b/, /\btransferencia\b|\bted\b|\bdoc\b/],
@@ -374,12 +418,31 @@ export function CaptureClient({
     if (category) setCategoryId(category.id);
 
     const account = matchByName(accounts, text);
-    if (account) setAccountId(account.id);
+    // Preenche a conta com o app/banco do texto; sem correspondência, "Sem conta".
+    setAccountId(account?.id ?? "");
 
     if (nextType === "despesa") {
-      const method = matchMethod(availableMethods, text);
-      // Sem app/banco reconhecido, deixa "Sem forma" para o usuário escolher.
-      setMethodId(method?.id ?? "");
+      const normalizedText = normalizeMatchText(text);
+      const mentionsCredit = /\bcredito\b/.test(normalizedText);
+      const mentionsDebit = /\bdebito\b/.test(normalizedText);
+      const mentionsCard = /\bcartao\b/.test(normalizedText);
+      const mentionsPix = /\bpix\b/.test(normalizedText);
+
+      // Cartão/crédito (mesmo junto com Pix) segue o app/banco da notificação.
+      // Débito, inclusive "cartão de débito", usa "À vista" e a conta do app/banco.
+      const cardPattern =
+        mentionsCredit || (mentionsCard && (mentionsPix || !mentionsDebit));
+
+      if (cardPattern) {
+        const method = matchMethod(availableMethods, text);
+        setMethodId(method?.id ?? "");
+      } else if (mentionsPix || mentionsDebit) {
+        const cash = availableMethods.find((method) => isCashMethod(method));
+        setMethodId(cash?.id ?? "");
+      } else {
+        const method = matchMethod(availableMethods, text);
+        setMethodId(method?.id ?? "");
+      }
     } else {
       setMethodId("");
     }
