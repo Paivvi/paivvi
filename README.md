@@ -76,6 +76,22 @@ Sem essas variáveis, o código de recuperação/convite apenas aparece no **ter
 servidor** (modo de desenvolvimento). Em produção, configure as mesmas variáveis na
 Vercel e faça um novo deploy.
 
+> **Erro “Não foi possível abrir o arquivo” ao clicar em Revisar permissões?**
+> Quase sempre é conflito de várias contas Google no mesmo navegador. Faça:
+>
+> 1. Abra uma janela **anônima** (`Ctrl+Shift+N`).
+> 2. Entre em https://script.google.com **somente** com a conta que vai enviar os e-mails.
+> 3. Abra o projeto, salve/nomeie e rode `testarEnvio` novamente.
+> 4. Se persistir, em https://accounts.google.com saia de **todas** as contas e entre
+>    apenas com essa; depois abra o projeto de novo.
+>
+> Se ainda assim falhar, crie um projeto novo nessa janela anônima e cole o script outra vez.
+>
+> **Opcional (recomendado):** em **Configurações do projeto**, marque
+> **Mostrar o arquivo de manifesto “appsscript.json” no editor**, abra o
+> `appsscript.json` e cole o conteúdo de `scripts/appsscript.json`. Isso limita as
+> permissões a enviar e-mail e ler o próprio endereço, sem pedir acesso ao Drive.
+
 > **Limite:** conta Gmail comum envia até **100 destinatários por dia**. É Gmail pessoal
 > usado por um app — em volume baixo funciona bem, mas não é garantido para escala.
 

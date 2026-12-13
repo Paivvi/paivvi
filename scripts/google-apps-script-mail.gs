@@ -27,6 +27,14 @@
  *   impede que outra pessoa use a URL para enviar spam.
  * - Se alterar este código depois, crie uma NOVA implantação (ou edite a atual)
  *   e atualize a URL na Vercel se ela mudar.
+ *
+ * Se ao clicar em "Revisar permissões" aparecer o erro do Google Drive
+ * ("Não foi possível abrir o arquivo"):
+ * - use uma janela anônima e entre SOMENTE com a conta dona do script;
+ * - ou saia de todas as contas Google no navegador e entre só com ela;
+ * - salve/nomeie o projeto antes de rodar `testarEnvio`;
+ * - opcional: ative `appsscript.json` e cole o conteúdo de `scripts/appsscript.json`
+ *   para limitar as permissões (sem acesso ao Drive).
  */
 
 const SECRET = "TROQUE_POR_UM_SEGREDO_LONGO_E_ALEATORIO";
