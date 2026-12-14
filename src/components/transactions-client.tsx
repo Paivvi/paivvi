@@ -230,19 +230,17 @@ export function TransactionsClient({
     return { receitas, despesas, excludedCount };
   }, [filtered, isExcludedAccount]);
 
-  const visibleRows = filtered.slice(0, visible);
-
   const cardMethodIds = useMemo(
     () => new Set(lookupMethods.filter((method) => method.is_credit_card === 1).map((method) => method.id)),
     [lookupMethods]
   );
 
-  const displayItems = useMemo<DisplayItem[]>(() => {
-    if (fixedType !== "despesa") return visibleRows.map((tx) => ({ kind: "tx", tx }));
+  const allDisplayItems = useMemo<DisplayItem[]>(() => {
+    if (fixedType !== "despesa") return filtered.map((tx) => ({ kind: "tx", tx }));
 
     const result: DisplayItem[] = [];
     const groups = new Map<string, CardGroupItem>();
-    for (const tx of visibleRows) {
+    for (const tx of filtered) {
       if (tx.type !== "despesa" || !tx.method_id || !cardMethodIds.has(tx.method_id)) {
         result.push({ kind: "tx", tx });
         continue;
@@ -263,7 +261,17 @@ export function TransactionsClient({
       group.total += tx.amount_cents;
     }
     return result;
-  }, [visibleRows, fixedType, cardMethodIds]);
+  }, [filtered, fixedType, cardMethodIds]);
+
+  const displayItems = useMemo(() => allDisplayItems.slice(0, visible), [allDisplayItems, visible]);
+
+  const visibleTxIds = useMemo(
+    () =>
+      displayItems.flatMap((item) =>
+        item.kind === "card" ? item.items.map((tx) => tx.id) : [item.tx.id]
+      ),
+    [displayItems]
+  );
 
   const hasFilters = Boolean(
     query || (month && month !== initialMonth) || (!fixedType && type) || category || status
@@ -273,7 +281,7 @@ export function TransactionsClient({
     [rows, selected]
   );
   const allVisibleSelected =
-    visibleRows.length > 0 && visibleRows.every((tx) => selected.has(tx.id));
+    visibleTxIds.length > 0 && visibleTxIds.every((id) => selected.has(id));
 
   function clearFilters() {
     setQuery("");
@@ -359,9 +367,9 @@ export function TransactionsClient({
   function selectAllVisible() {
     setSelected((current) => {
       const next = new Set(current);
-      for (const tx of visibleRows) {
+      for (const id of visibleTxIds) {
         if (next.size >= MAX_BULK) break;
-        next.add(tx.id);
+        next.add(id);
       }
       return next;
     });
@@ -371,7 +379,7 @@ export function TransactionsClient({
     if (allVisibleSelected) {
       setSelected((current) => {
         const next = new Set(current);
-        for (const tx of visibleRows) next.delete(tx.id);
+        for (const id of visibleTxIds) next.delete(id);
         return next;
       });
       return;
@@ -391,6 +399,7 @@ export function TransactionsClient({
     fixedType === "receita" ? "Receitas" : fixedType === "despesa" ? "Despesas" : "Lançamentos";
   const pageNoun =
     fixedType === "receita" ? "receitas" : fixedType === "despesa" ? "despesas" : "lançamentos";
+  const listNoun = fixedType === "despesa" ? "linhas" : pageNoun;
   const newLabel =
     fixedType === "receita"
       ? "Nova receita"
@@ -577,14 +586,14 @@ export function TransactionsClient({
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{pageTitle}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {filtered.length} de {rows.length} {pageNoun}
+            {displayItems.length} de {allDisplayItems.length} {listNoun}
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <Button
             variant="secondary"
             onClick={toggleSelectMode}
-            disabled={!selectMode && filtered.length === 0}
+            disabled={!selectMode && allDisplayItems.length === 0}
             className="whitespace-nowrap"
           >
             <ListChecks className="h-4 w-4" />
@@ -712,7 +721,7 @@ export function TransactionsClient({
                 variant="secondary"
                 size="sm"
                 onClick={toggleSelectAllVisible}
-                disabled={visibleRows.length === 0}
+                disabled={visibleTxIds.length === 0}
               >
                 {allVisibleSelected ? "Desmarcar visíveis" : "Selecionar visíveis"}
               </Button>
@@ -737,7 +746,7 @@ export function TransactionsClient({
         </Card>
       ) : null}
 
-      {filtered.length === 0 ? (
+      {allDisplayItems.length === 0 ? (
         <Card>
           <EmptyState
             icon={<Search className="h-9 w-9" />}
@@ -890,10 +899,10 @@ export function TransactionsClient({
             })}
           </ul>
 
-          {filtered.length > visible ? (
+          {allDisplayItems.length > visible ? (
             <div className="border-t border-slate-100 p-4 text-center">
               <Button variant="secondary" onClick={() => setVisible((value) => value + 80)}>
-                Mostrar mais ({filtered.length - visible} restantes)
+                Mostrar mais ({allDisplayItems.length - visible} restantes)
               </Button>
             </div>
           ) : null}
