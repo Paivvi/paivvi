@@ -180,7 +180,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6",
+          "relative z-10 max-h-[92dvh] w-full overflow-y-auto overflow-x-hidden rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6",
           wide ? "sm:max-w-2xl" : "sm:max-w-lg"
         )}
       >
