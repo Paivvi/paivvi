@@ -36,10 +36,9 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (parsed === null) return NextResponse.json({ error: "Valor inválido." }, { status: 400 });
     amount = parsed;
   }
-  if (!Number.isFinite(amount) || amount === 0) {
-    return NextResponse.json({ error: "Valor inválido." }, { status: 400 });
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return NextResponse.json({ error: "Informe um valor maior que zero." }, { status: 400 });
   }
-  amount = Math.abs(amount);
 
   const status = (body.status === "previsto" || body.status === "confirmado"
     ? body.status

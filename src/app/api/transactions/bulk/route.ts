@@ -25,10 +25,10 @@ export async function PATCH(request: Request) {
   let amount: number | null = null;
   if (body.amount_cents !== undefined && body.amount_cents !== null && body.amount_cents !== "") {
     const parsed = Math.round(Number(body.amount_cents));
-    if (!Number.isFinite(parsed) || parsed === 0) {
-      return NextResponse.json({ error: "Valor inválido." }, { status: 400 });
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return NextResponse.json({ error: "Informe um valor maior que zero." }, { status: 400 });
     }
-    amount = Math.abs(parsed);
+    amount = parsed;
   }
 
   const status =

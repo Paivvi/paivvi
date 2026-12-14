@@ -7,7 +7,8 @@ Postgres (Neon)** e foi estruturado para publicar na **Vercel** de graça.
 ## O que já está pronto
 
 - **Login multiusuário** (cada conta vê apenas os próprios dados), com validação de
-  e-mail/senha e **recuperação de senha por código enviado no e-mail**
+  e-mail/senha, **confirmação de e-mail no cadastro e na troca de e-mail** e
+  **recuperação de senha por código enviado no e-mail**
 - **Dashboard** com saldo em contas, receitas, despesas, resultado, previstos,
   fluxo mensal, gastos por categoria e por forma de pagamento
 - **Receitas e Despesas em seções separadas**, com busca, filtros por
@@ -72,25 +73,20 @@ MAIL_FROM_NAME=Paivvi
 APP_URL=http://localhost:3000
 ```
 
-Sem essas variáveis, o código de recuperação/convite apenas aparece no **terminal do
-servidor** (modo de desenvolvimento). Em produção, configure as mesmas variáveis na
-Vercel e faça um novo deploy.
+Sem essas variáveis, o código de recuperação/convite/verificação apenas aparece no
+**terminal do servidor** (modo de desenvolvimento). Em produção, configure as mesmas
+variáveis na Vercel e faça um novo deploy.
 
-> **Erro “Não foi possível abrir o arquivo” ao clicar em Revisar permissões?**
-> Quase sempre é conflito de várias contas Google no mesmo navegador. Faça:
->
-> 1. Abra uma janela **anônima** (`Ctrl+Shift+N`).
-> 2. Entre em https://script.google.com **somente** com a conta que vai enviar os e-mails.
-> 3. Abra o projeto, salve/nomeie e rode `testarEnvio` novamente.
-> 4. Se persistir, em https://accounts.google.com saia de **todas** as contas e entre
->    apenas com essa; depois abra o projeto de novo.
->
-> Se ainda assim falhar, crie um projeto novo nessa janela anônima e cole o script outra vez.
->
-> **Opcional (recomendado):** em **Configurações do projeto**, marque
-> **Mostrar o arquivo de manifesto “appsscript.json” no editor**, abra o
-> `appsscript.json` e cole o conteúdo de `scripts/appsscript.json`. Isso limita as
-> permissões a enviar e-mail e ler o próprio endereço, sem pedir acesso ao Drive.
+### Confirmação de e-mail e bloqueio de domínios
+
+- Ao **criar conta**, o app envia um código de 6 dígitos. A conta só entra depois que
+  o código é confirmado; se o e-mail não chegar, use **Não recebeu? Enviar outro código**.
+- Ao **trocar o e-mail** em Ajustes, o endereço antigo continua valendo até você informar
+  o código enviado para o novo endereço.
+- E-mails temporários (Mailinator, Hidingpost, DatingBomb, Apohu etc.) e TLDs inexistentes
+  (como `.con`) são recusados no cadastro e na troca de e-mail.
+- Listas locais em `src/data/` são usadas sem custo. Para atualizá-las:
+  `npm run email:update-lists`.
 
 > **Limite:** conta Gmail comum envia até **100 destinatários por dia**. É Gmail pessoal
 > usado por um app — em volume baixo funciona bem, mas não é garantido para escala.
@@ -108,9 +104,9 @@ secreto de convite** e **envia um e-mail** com o link do site e o código. A pes
 
 A partir daí os dois veem e editam os mesmos lançamentos, contas, categorias e cartões.
 Se o e-mail não chegar (spam, cota diária etc.), o dono pode copiar o código na tela e
-enviar por WhatsApp/SMS. O código é necessário porque o cadastro ainda não confirma posse
-do e-mail; sem ele, alguém poderia criar uma conta com o e-mail convidado e entrar na
-família.
+enviar por WhatsApp/SMS. O código é necessário porque o convite é pessoal: mesmo com
+verificação de e-mail no cadastro, confirmar o código na tela evita que um convite
+encaminhado por engano seja aceito por outra conta.
 
 Para entrar, a conta da pessoa **não pode ter lançamentos próprios** (os dados dela
 seriam escondidos). Use uma conta nova; se ela já usava o app, exporte/limpe antes ou

@@ -15,14 +15,57 @@ import {
   X,
 } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import type { FamilyOverview } from "@/lib/types";
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function Avatar({
+  name,
+  src,
+  className,
+  fallbackClassName,
+}: {
+  name: string;
+  src?: string | null;
+  className?: string;
+  fallbackClassName?: string;
+}) {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={cn("h-8 w-8 shrink-0 rounded-full object-cover", className)}
+      />
+    );
+  }
+  return (
+    <span
+      className={cn(
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600",
+        fallbackClassName,
+        className
+      )}
+    >
+      {initials(name) || "P"}
+    </span>
+  );
+}
 
 export function FamilyCard({
   family,
   viewer,
 }: {
   family: FamilyOverview;
-  viewer: { name: string; email: string };
+  viewer: { name: string; email: string; avatarUrl?: string | null };
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -192,9 +235,11 @@ export function FamilyCard({
       <div className="space-y-4 p-5 pt-4">
         <ul className="space-y-2">
           <li className="flex items-center gap-3 rounded-xl bg-brand-50 px-3 py-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-500 text-[11px] font-bold text-brand-950">
-              {family.owner.name.slice(0, 1).toUpperCase()}
-            </span>
+            <Avatar
+              name={family.owner.name}
+              src={family.owner.avatar_url}
+              fallbackClassName="bg-brand-500 text-brand-950"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-800">
                 {family.owner.name}
@@ -209,9 +254,7 @@ export function FamilyCard({
           {!family.isOwner &&
           !family.members.some((member) => member.email === viewer.email) ? (
             <li className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600">
-                {viewer.name.slice(0, 1).toUpperCase()}
-              </span>
+              <Avatar name={viewer.name} src={viewer.avatarUrl} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-slate-800">{viewer.name}</p>
                 <p className="truncate text-[11px] text-slate-500">{viewer.email}</p>
@@ -224,9 +267,7 @@ export function FamilyCard({
 
           {family.members.map((member) => (
             <li key={member.id} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600">
-                {member.name.slice(0, 1).toUpperCase()}
-              </span>
+              <Avatar name={member.name} src={member.avatar_url} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-slate-800">{member.name}</p>
                 <p className="truncate text-[11px] text-slate-500">{member.email}</p>

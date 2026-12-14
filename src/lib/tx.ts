@@ -72,8 +72,9 @@ export async function normalizeTxInput(
   } else {
     cents = parseMoneyToCents(String(body.amount ?? ""));
   }
-  if (cents === null || cents === 0) return { ok: false, error: "Valor inválido." };
-  cents = Math.abs(cents);
+  if (cents === null || !Number.isFinite(cents) || cents <= 0) {
+    return { ok: false, error: "Informe um valor maior que zero." };
+  }
 
   const status: TxStatus = body.status === "previsto" ? "previsto" : "confirmado";
 

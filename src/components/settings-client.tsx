@@ -98,6 +98,8 @@ export function SettingsClient({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [emailCode, setEmailCode] = useState("");
+  const [verificationSent, setVerificationSent] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(avatarUrl);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -116,6 +118,8 @@ export function SettingsClient({
 
   function openEditor() {
     setForm({ name, email, currentPassword: "", newPassword: "", confirmPassword: "" });
+    setEmailCode("");
+    setVerificationSent(false);
     setFormError(null);
     setEditing(true);
   }
@@ -127,6 +131,50 @@ export function SettingsClient({
       setFormError("As senhas não conferem.");
       return;
     }
+    const changingEmail = form.email.trim().toLowerCase() !== email.trim().toLowerCase();
+    if (changingEmail && verificationSent && !/^\d{6}$/.test(emailCode)) {
+      setFormError("Informe o código de 6 dígitos enviado para o novo e-mail.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          currentPassword: form.currentPassword,
+          newPassword: form.newPassword,
+          emailCode: changingEmail && verificationSent ? emailCode : undefined,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        verificationRequired?: boolean;
+      };
+      if (!res.ok) {
+        setFormError(data.error ?? "Não foi possível salvar. Tente novamente.");
+        return;
+      }
+      if (data.verificationRequired) {
+        setVerificationSent(true);
+        setFormError(data.error ?? "Código enviado para o novo e-mail.");
+        return;
+      }
+      setEditing(false);
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 4000);
+      router.refresh();
+    } catch {
+      setFormError("Falha de conexão. Tente novamente.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function resendProfileCode() {
+    setFormError(null);
     setSaving(true);
     try {
       const res = await fetch("/api/auth/profile", {
@@ -140,14 +188,11 @@ export function SettingsClient({
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setFormError(data.error ?? "Não foi possível salvar. Tente novamente.");
-        return;
+      if (!res.ok) setFormError(data.error ?? "Não foi possível reenviar o código.");
+      else {
+        setVerificationSent(true);
+        setFormError(data.error ?? "Código reenviado para o novo e-mail.");
       }
-      setEditing(false);
-      setSaved(true);
-      window.setTimeout(() => setSaved(false), 4000);
-      router.refresh();
     } catch {
       setFormError("Falha de conexão. Tente novamente.");
     } finally {
@@ -390,7 +435,7 @@ export function SettingsClient({
         </div>
       </Card>
 
-      <FamilyCard family={family} viewer={{ name, email }} />
+      <FamilyCard family={family} viewer={{ name, email, avatarUrl }} />
 
       <NotificationsCard />
 
@@ -979,16 +1024,45 @@ export function SettingsClient({
             />
           </Field>
 
-          <Field label="E-mail" hint="É para este e-mail que vai o código de recuperação de senha.">
+          <Field
+            label="E-mail"
+            hint="É para este e-mail que vão os códigos de recuperação e verificação."
+          >
             <input
               className="input"
               type="email"
               value={form.email}
-              onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, email: event.target.value }));
+                setVerificationSent(false);
+                setEmailCode("");
+              }}
               placeholder="voce@email.com"
               autoComplete="email"
             />
           </Field>
+
+          {verificationSent ? (
+            <Field label="Código enviado para o novo e-mail">
+              <input
+                className="input font-mono tracking-[0.28em]"
+                value={emailCode}
+                onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+              />
+              <button
+                type="button"
+                onClick={resendProfileCode}
+                disabled={saving}
+                className="mt-1 text-[11px] font-semibold text-brand-700 hover:underline disabled:opacity-60"
+              >
+                Reenviar código
+              </button>
+            </Field>
+          ) : null}
 
           <Field label="Senha atual">
             <input
@@ -1045,7 +1119,7 @@ export function SettingsClient({
             </Button>
             <Button type="submit" disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Salvar alterações
+              {verificationSent ? "Confirmar código e salvar" : "Salvar alterações"}
             </Button>
           </div>
         </form>

@@ -28,8 +28,8 @@ export async function POST(request: Request) {
     typeof body?.amount_cents === "number"
       ? Math.round(body.amount_cents)
       : parseMoneyToCents(String(body?.amount ?? ""));
-  if (amount === null || amount === 0) {
-    return NextResponse.json({ error: "Valor inválido." }, { status: 400 });
+  if (amount === null || !Number.isFinite(amount) || amount <= 0) {
+    return NextResponse.json({ error: "Informe um valor maior que zero." }, { status: 400 });
   }
 
   const description = String(body?.description ?? "").trim().slice(0, 240);

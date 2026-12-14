@@ -133,6 +133,63 @@ export async function sendPasswordResetCode(input: {
   return result;
 }
 
+export async function sendEmailVerificationCode(input: {
+  to: string;
+  name: string;
+  code: string;
+  purpose: "signup" | "email_change";
+  appUrl?: string;
+}): Promise<SendResult> {
+  const subject =
+    input.purpose === "signup"
+      ? "Confirme seu e-mail — Paivvi"
+      : "Confirme a troca de e-mail — Paivvi";
+  const safeName = escapeHtml(input.name || "Olá");
+  const safeCode = escapeHtml(input.code);
+  const appUrl = appUrlFrom(input.appUrl);
+  const targetUrl = appUrl ? `${appUrl}${input.purpose === "signup" ? "/login" : "/config"}` : "";
+  const button = targetUrl
+    ? `<p style="margin:0 0 16px"><a href="${escapeHtml(targetUrl)}" style="${BUTTON_STYLE}">Abrir o Paivvi</a></p>`
+    : "";
+  const detail =
+    input.purpose === "signup"
+      ? "Use este código para confirmar seu e-mail e entrar no app Paivvi:"
+      : "Use este código para confirmar o novo e-mail da sua conta no Paivvi:";
+
+  const html = `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#0f172a">
+      <h2 style="margin:0 0 12px;font-size:20px;color:#15353d">Confirmação de e-mail</h2>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6">Olá, ${safeName}.</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6">${detail}</p>
+      <div style="margin:0 0 16px;padding:16px;border-radius:12px;background:#f2fbfb;border:1px solid #56c4c8;text-align:center">
+        <span style="font-size:32px;font-weight:700;letter-spacing:8px;color:#2a5059">${safeCode}</span>
+      </div>
+      ${button}
+      <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#475569">O código vale por <strong>15 minutos</strong> e só pode ser usado uma vez.</p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#475569">Se você não pediu isso, ignore este e-mail.</p>
+    </div>
+  `.trim();
+
+  const text = [
+    `Olá, ${input.name || ""}.`,
+    "",
+    detail,
+    input.code,
+    "",
+    "O código vale por 15 minutos e só pode ser usado uma vez.",
+    ...(targetUrl ? [`Abra o app: ${targetUrl}`] : []),
+    "Se você não pediu isso, ignore este e-mail.",
+  ].join("\n");
+
+  const result = await sendMail({ to: input.to, subject, html, text });
+
+  if (result.reason === "not_configured" && process.env.NODE_ENV !== "production") {
+    console.warn(`[mail] Código de verificação para ${input.to}: ${input.code}`);
+  }
+
+  return result;
+}
+
 export async function sendFamilyInvite(input: {
   to: string;
   ownerName: string;

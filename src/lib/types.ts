@@ -7,6 +7,7 @@ export interface User {
   name: string;
   email: string;
   password_hash: string;
+  email_verified_at: string | null;
   capture_token: string;
   household_id: string | null;
   avatar_url: string | null;
@@ -182,8 +183,8 @@ export interface DueToday {
 }
 
 export interface FamilyOverview {
-  owner: { id: string; name: string; email: string };
-  members: Array<{ id: string; name: string; email: string }>;
+  owner: { id: string; name: string; email: string; avatar_url: string | null };
+  members: Array<{ id: string; name: string; email: string; avatar_url: string | null }>;
   invites: Array<{ id: string; email: string; token: string | null; created_at: string }>;
   isOwner: boolean;
 }

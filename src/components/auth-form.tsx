@@ -17,7 +17,7 @@ import {
 import { Button, Field } from "@/components/ui";
 import { isValidEmail, isValidResetCode, nameProblem, normalizeResetCode, passwordProblem } from "@/lib/validation";
 
-type Mode = "login" | "register" | "forgot" | "reset";
+type Mode = "login" | "register" | "register_verify" | "forgot" | "reset";
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -104,6 +104,10 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
       if (confirmPassword !== password) errors.confirmPassword = "As senhas não conferem.";
     }
 
+    if (mode === "register_verify") {
+      if (!isValidResetCode(code)) errors.code = "Digite o código de 6 dígitos enviado ao seu e-mail.";
+    }
+
     if (mode === "reset") {
       if (!isValidResetCode(code)) errors.code = "Digite o código de 6 dígitos enviado ao seu e-mail.";
       const passwordError = passwordProblem(password);
@@ -122,6 +126,23 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
 
     setLoading(true);
     try {
+      if (mode === "register_verify") {
+        const res = await fetch("/api/auth/verify-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, code: normalizeResetCode(code) }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          setError(data.error ?? "Código inválido ou expirado.");
+          return;
+        }
+        window.location.href = initialInvite
+          ? `/config?convite=${encodeURIComponent(initialInvite)}`
+          : "/";
+        return;
+      }
+
       if (mode === "forgot") {
         const res = await fetch("/api/auth/forgot-password", {
           method: "POST",
@@ -156,9 +177,33 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        notice?: string;
+        verificationRequired?: boolean;
+        email?: string;
+      };
       if (!res.ok) {
+        if (data.verificationRequired) {
+          if (data.email) setEmail(data.email);
+          setPassword("");
+          setConfirmPassword("");
+          setCode("");
+          setError(null);
+          setNotice(data.error ?? "Enviamos um código para confirmar seu e-mail.");
+          setMode("register_verify");
+          return;
+        }
         setError(data.error ?? "Não foi possível concluir. Tente novamente.");
+        return;
+      }
+      if (mode === "register") {
+        setPassword("");
+        setConfirmPassword("");
+        setCode("");
+        setError(null);
+        setNotice(data.notice ?? "Enviamos um código de confirmação para o seu e-mail.");
+        setMode("register_verify");
         return;
       }
       window.location.href = initialInvite
@@ -176,17 +221,21 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
       ? "Bem-vindo de volta"
       : mode === "register"
         ? "Crie sua conta"
-        : mode === "forgot"
-          ? "Recuperar senha"
-          : "Criar nova senha";
+        : mode === "register_verify"
+          ? "Confirme seu e-mail"
+          : mode === "forgot"
+            ? "Recuperar senha"
+            : "Criar nova senha";
   const subtitle =
     mode === "login"
       ? "Entre para acessar seus lançamentos e dashboards."
       : mode === "register"
-        ? "Leva menos de um minuto. Seus dados ficam separados dos de outros usuários."
-        : mode === "forgot"
-          ? "Informe seu e-mail e enviaremos um código de recuperação."
-          : "Digite o código que chegou no seu e-mail e escolha uma nova senha.";
+        ? "Leva menos de um minuto. Confirmamos seu e-mail por código para proteger a conta."
+        : mode === "register_verify"
+          ? "Digite o código de 6 dígitos que enviamos para o seu e-mail."
+          : mode === "forgot"
+            ? "Informe seu e-mail e enviaremos um código de recuperação."
+            : "Digite o código que chegou no seu e-mail e escolha uma nova senha.";
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
@@ -282,7 +331,7 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
             <h2 className="text-xl font-semibold text-slate-900">{title}</h2>
             <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
 
-            {initialInvite && (mode === "login" || mode === "register") ? (
+            {initialInvite && (mode === "login" || mode === "register" || mode === "register_verify") ? (
               <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-medium leading-relaxed text-brand-800">
                 Você recebeu um convite de família. Entre ou crie a conta com o{" "}
                 <strong>mesmo e-mail</strong> do convite para aceitar.
@@ -332,14 +381,14 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
                     placeholder="voce@email.com"
                     autoComplete="email"
                     aria-invalid={Boolean(fieldErrors.email)}
-                    readOnly={mode === "reset"}
+                    readOnly={mode === "reset" || mode === "register_verify"}
                   />
                 </div>
                 <FieldError message={fieldErrors.email} />
               </Field>
 
-              {mode === "reset" ? (
-                <Field label="Código recebido por e-mail">
+              {mode === "reset" || mode === "register_verify" ? (
+                <Field label={mode === "register_verify" ? "Código de verificação" : "Código recebido por e-mail"}>
                   <div className="relative">
                     <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                     <input
@@ -360,7 +409,7 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
                 </Field>
               ) : null}
 
-              {mode !== "forgot" ? (
+              {mode !== "forgot" && mode !== "register_verify" ? (
                 <Field label={mode === "reset" ? "Nova senha" : "Senha"}>
                   <PasswordInput
                     value={password}
@@ -420,21 +469,46 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
                   ? "Entrar"
                   : mode === "register"
                     ? "Criar conta"
-                    : mode === "forgot"
-                      ? "Enviar código"
-                      : "Salvar nova senha"}
+                    : mode === "register_verify"
+                      ? "Confirmar e-mail"
+                      : mode === "forgot"
+                        ? "Enviar código"
+                        : "Salvar nova senha"}
               </Button>
             </form>
 
-            {mode === "reset" ? (
+            {mode === "reset" || mode === "register_verify" ? (
               <button
                 type="button"
-                onClick={() => {
-                  setMode("forgot");
-                  setNotice(null);
+                disabled={loading}
+                onClick={async () => {
+                  if (mode === "reset") {
+                    setMode("forgot");
+                    setNotice(null);
+                    setError(null);
+                    return;
+                  }
+                  setLoading(true);
                   setError(null);
+                  try {
+                    const res = await fetch("/api/auth/resend-verification", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ email }),
+                    });
+                    const data = (await res.json().catch(() => ({}))) as {
+                      error?: string;
+                      notice?: string;
+                    };
+                    if (!res.ok) setError(data.error ?? "Não foi possível reenviar o código.");
+                    else setNotice(data.notice ?? "Enviamos um novo código.");
+                  } catch {
+                    setError("Falha de conexão. Tente novamente.");
+                  } finally {
+                    setLoading(false);
+                  }
                 }}
-                className="mt-4 w-full text-center text-[11px] font-semibold text-brand-700 hover:underline"
+                className="mt-4 w-full text-center text-[11px] font-semibold text-brand-700 hover:underline disabled:opacity-60"
               >
                 Não recebeu? Enviar outro código
               </button>

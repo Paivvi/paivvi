@@ -60,14 +60,14 @@ export async function getFamilyOverview(user: SessionUser): Promise<FamilyOvervi
   const ownerId = user.dataUserId;
   const [owner, members, invites] = await Promise.all([
     db
-      .prepare("SELECT id, name, email FROM users WHERE id = ?")
-      .get<{ id: string; name: string; email: string }>(ownerId),
+      .prepare("SELECT id, name, email, avatar_url FROM users WHERE id = ?")
+      .get<{ id: string; name: string; email: string; avatar_url: string | null }>(ownerId),
     db
       .prepare(
-        `SELECT id, name, email FROM users
+        `SELECT id, name, email, avatar_url FROM users
          WHERE household_id = ? ORDER BY created_at ASC`
       )
-      .all<{ id: string; name: string; email: string }>(ownerId),
+      .all<{ id: string; name: string; email: string; avatar_url: string | null }>(ownerId),
     db
       .prepare(
         `SELECT id, email, token, created_at FROM family_invites
@@ -77,7 +77,7 @@ export async function getFamilyOverview(user: SessionUser): Promise<FamilyOvervi
   ]);
 
   return {
-    owner: owner ?? { id: ownerId, name: user.name, email: user.email },
+    owner: owner ?? { id: ownerId, name: user.name, email: user.email, avatar_url: user.avatar_url },
     members: members.map((member) => ({ ...member })),
     invites: user.isOwner ? invites.map((invite) => ({ ...invite })) : [],
     isOwner: user.isOwner,

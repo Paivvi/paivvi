@@ -123,7 +123,7 @@ export function BulkEditModal({
     const updates: Record<string, unknown> = {};
     if (amountTouched && amount.trim()) {
       const cents = parseMoneyToCents(amount);
-      if (cents === null || cents === 0) {
+      if (cents === null || cents <= 0) {
         setError("Informe um valor maior que zero.");
         return;
       }

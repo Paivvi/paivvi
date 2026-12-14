@@ -93,7 +93,7 @@ export function TransactionModal({
     setError(null);
 
     const cents = parseMoneyToCents(amount);
-    if (cents === null || cents === 0) {
+    if (cents === null || cents <= 0) {
       setError("Informe um valor maior que zero.");
       return;
     }
@@ -208,7 +208,7 @@ export function TransactionModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Data" className="min-w-0">
             <input
-              className="input min-w-0"
+              className="input w-full min-w-0 text-base"
               type="date"
               value={date}
               onChange={(event) => setDate(event.target.value)}

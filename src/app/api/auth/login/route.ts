@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { hasPendingSignup } from "@/lib/email-verification";
 import { verifyPassword } from "@/lib/password";
 import { normalizeEmail } from "@/lib/validation";
 import type { User } from "@/lib/types";
@@ -20,6 +21,17 @@ export async function POST(request: Request) {
 
   if (!user || !verifyPassword(password, user.password_hash)) {
     return NextResponse.json({ error: "E-mail ou senha incorretos." }, { status: 401 });
+  }
+
+  if (await hasPendingSignup(user.id)) {
+    return NextResponse.json(
+      {
+        error: "Confirme seu e-mail para entrar. Enviamos um código de verificação.",
+        verificationRequired: true,
+        email,
+      },
+      { status: 403 }
+    );
   }
 
   await createSession(user.id);

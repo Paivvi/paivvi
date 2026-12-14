@@ -144,8 +144,8 @@ export function RecurringClient({
       setError("Informe a descrição.");
       return;
     }
-    if (amount === null || amount === 0) {
-      setError("Informe um valor.");
+    if (amount === null || amount <= 0) {
+      setError("Informe um valor maior que zero.");
       return;
     }
 
@@ -497,7 +497,7 @@ export function RecurringClient({
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Valor">
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
@@ -514,9 +514,9 @@ export function RecurringClient({
                 />
               </div>
             </Field>
-            <Field label="Dia do mês">
+            <Field label="Dia do mês" className="min-w-0">
               <input
-                className="input"
+                className="input w-full min-w-0 text-base"
                 type="date"
                 value={draft.next_date}
                 onChange={(event) =>

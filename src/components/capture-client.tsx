@@ -322,7 +322,7 @@ export function CaptureClient({
     setError(null);
     setSaved(null);
     const cents = parseMoneyToCents(amount);
-    if (cents === null || cents === 0) {
+    if (cents === null || cents <= 0) {
       setError("Informe um valor maior que zero.");
       amountRef.current?.focus();
       return;
@@ -387,9 +387,15 @@ export function CaptureClient({
 
       notifyInboxChanged();
       setSaved(`${type === "receita" ? "Receita" : "Despesa"} de ${formatBRL(cents)} salva!`);
+      setType("despesa");
       setAmount("");
       setDescription("");
+      setDate(todayISO());
+      setCategoryId("");
+      setAccountId("");
+      setMethodId(defaultExpenseMethodId(methods));
       setStatus("previsto");
+      setPasteText("");
       amountRef.current?.focus();
       router.refresh();
       window.setTimeout(() => setSaved(null), 4000);
@@ -559,9 +565,9 @@ export function CaptureClient({
               ))}
             </select>
           </Field>
-          <Field label="Data">
+          <Field label="Data" className="min-w-0">
             <input
-              className="input"
+              className="input w-full min-w-0 text-base"
               type="date"
               value={date}
               onChange={(event) => setDate(event.target.value)}

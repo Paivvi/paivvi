@@ -10,7 +10,8 @@
     "start:lan": "next start -H 0.0.0.0",
     "import": "node scripts/import-sheets.mjs",
     "db:init": "node --env-file=.env.local scripts/db-init.mjs",
-    "db:migrate": "node --env-file=.env.local scripts/migrate-sqlite-neon.mjs"
+    "db:migrate": "node --env-file=.env.local scripts/migrate-sqlite-neon.mjs",
+    "email:update-lists": "node scripts/update-email-blocklists.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
