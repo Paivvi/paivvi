@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   BellRing,
   Check,
   ChevronDown,
@@ -108,6 +109,10 @@ export function SettingsClient({
   );
   const [mobileSaving, setMobileSaving] = useState(false);
   const [mobileSaved, setMobileSaved] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [form, setForm] = useState({
     name,
     email,
@@ -333,6 +338,33 @@ export function SettingsClient({
     setLoggingOut(true);
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
+  }
+
+  async function deleteAccount(event: React.FormEvent) {
+    event.preventDefault();
+    setDeleteError(null);
+    if (!deletePassword) {
+      setDeleteError("Informe sua senha para confirmar.");
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setDeleteError(data.error ?? "Não foi possível excluir a conta.");
+        return;
+      }
+      window.location.href = "/login";
+    } catch {
+      setDeleteError("Falha de conexão. Tente novamente.");
+    } finally {
+      setDeletingAccount(false);
+    }
   }
 
   const selectedMobile = mobileOrder
@@ -990,15 +1022,38 @@ export function SettingsClient({
         </div>
       </Card>
 
-      <Card className="flex items-center justify-between gap-3 p-4">
-        <div>
-          <p className="text-sm font-semibold text-slate-800">Sair da conta</p>
-          <p className="text-[11px] text-slate-500">Você precisará entrar novamente.</p>
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-800">Sair da conta</p>
+            <p className="text-[11px] text-slate-500">Você precisará entrar novamente.</p>
+          </div>
+          <Button variant="secondary" onClick={logout} disabled={loggingOut}>
+            {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+            Sair
+          </Button>
         </div>
-        <Button variant="danger" onClick={logout} disabled={loggingOut}>
-          {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
-          Sair
-        </Button>
+        <div className="border-t border-slate-100 pt-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-rose-700">Excluir conta</p>
+              <p className="text-[11px] text-slate-500">
+                Apaga sua conta e seus dados. Essa ação não pode ser desfeita.
+              </p>
+            </div>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setDeletePassword("");
+                setDeleteError(null);
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+              Excluir
+            </Button>
+          </div>
+        </div>
       </Card>
 
       <Modal
@@ -1116,6 +1171,77 @@ export function SettingsClient({
             <Button type="submit" disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {verificationSent ? "Confirmar código e salvar" : "Salvar alterações"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={deleteOpen}
+        onClose={() => {
+          if (!deletingAccount) {
+            setDeleteOpen(false);
+            setDeleteError(null);
+          }
+        }}
+        title="Excluir conta permanentemente"
+        description="Confirme sua senha para continuar."
+      >
+        <form className="space-y-4" onSubmit={deleteAccount}>
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+              <div>
+                <p className="text-sm font-semibold text-rose-800">Atenção: isso é permanente</p>
+                <ul className="mt-2 space-y-1 text-xs leading-relaxed text-rose-800">
+                  <li>- Sua conta será apagada e você perderá o acesso imediatamente.</li>
+                  <li>- Seus lançamentos, categorias, contas, cartões e capturas serão excluídos.</li>
+                  <li>- Essa ação não pode ser desfeita e não há recuperação depois.</li>
+                  {family.isOwner ? (
+                    <li>
+                      - Você é dono da família: se houver membros, a exclusão fica bloqueada. Transfira a
+                      titularidade (coroa em Família) ou remova os membros antes.
+                    </li>
+                  ) : (
+                    <li>- Se você faz parte de uma família, sua conta será removida desse compartilhamento.</li>
+                  )}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <Field label="Digite sua senha para confirmar">
+            <input
+              className="input"
+              type="password"
+              value={deletePassword}
+              onChange={(event) => setDeletePassword(event.target.value)}
+              placeholder="Sua senha atual"
+              autoComplete="current-password"
+              disabled={deletingAccount}
+            />
+          </Field>
+
+          {deleteError ? (
+            <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+              {deleteError}
+            </div>
+          ) : null}
+
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setDeleteOpen(false);
+                setDeleteError(null);
+              }}
+              disabled={deletingAccount}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" variant="danger" disabled={deletingAccount}>
+              {deletingAccount ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              Excluir minha conta
             </Button>
           </div>
         </form>

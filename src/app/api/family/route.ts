@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, getPool } from "@/lib/db";
 import { acceptFamilyInvite } from "@/lib/family";
 import { sendFamilyInvite } from "@/lib/mail";
+import { verifyPassword } from "@/lib/password";
 import { isValidEmail, normalizeEmail } from "@/lib/validation";
 
 // O envio passa pelo Apps Script (Gmail), que pode levar alguns segundos.
@@ -87,6 +88,69 @@ export async function PATCH(request: Request) {
   if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const action = String(body?.action ?? "accept");
+
+  if (action === "transfer_owner") {
+    if (!user.isOwner) {
+      return NextResponse.json({ error: "Só o dono da família pode transferir a titularidade." }, { status: 403 });
+    }
+
+    const memberId = String(body?.memberId ?? "");
+    const password = String(body?.password ?? "");
+    if (!memberId) return NextResponse.json({ error: "Selecione um membro." }, { status: 400 });
+    if (!password) return NextResponse.json({ error: "Informe sua senha para confirmar." }, { status: 400 });
+    if (!verifyPassword(password, user.password_hash)) {
+      return NextResponse.json({ error: "Senha incorreta." }, { status: 401 });
+    }
+    if (memberId === user.authId) {
+      return NextResponse.json({ error: "Você já é o dono da família." }, { status: 400 });
+    }
+
+    const oldOwnerId = user.dataUserId;
+    const newOwnerId = memberId;
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const memberRes = await client.query(
+        "SELECT id, name FROM users WHERE id = $1 AND household_id = $2 FOR UPDATE",
+        [newOwnerId, oldOwnerId]
+      );
+      const member = memberRes.rows[0] as { id: string; name: string } | undefined;
+      if (!member) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "Membro n�o encontrado nesta fam�lia." }, { status: 404 });
+      }
+
+      // Move dados compartilhados para o novo dono (tabelas usam user_id = dono da fam�lia).
+      const tables = [
+        "accounts",
+        "payment_methods",
+        "categories",
+        "transactions",
+        "recurring_rules",
+        "inbox",
+        "card_payments",
+      ];
+      for (const table of tables) {
+        await client.query(`UPDATE ${table} SET user_id = $1 WHERE user_id = $2`, [newOwnerId, oldOwnerId]);
+      }
+      await client.query("UPDATE family_invites SET owner_id = $1 WHERE owner_id = $2", [newOwnerId, oldOwnerId]);
+      await client.query("UPDATE users SET household_id = $1 WHERE household_id = $2 AND id <> $1", [newOwnerId, oldOwnerId]);
+      // Antigo dono vira membro do novo dono.
+      await client.query("UPDATE users SET household_id = $1 WHERE id = $2", [newOwnerId, oldOwnerId]);
+      // Novo dono n�o aponta household para si.
+      await client.query("UPDATE users SET household_id = NULL WHERE id = $1", [newOwnerId]);
+      await client.query("COMMIT");
+      return NextResponse.json({ ok: true, newOwnerName: member.name });
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+
+  }
+
   const token = String(body?.token ?? "");
   const result = await acceptFamilyInvite(user, token);
   if (!result.ok) {

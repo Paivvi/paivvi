@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { destroyCurrentSession, getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { emailDomainProblem } from "@/lib/email-domain";
 import {
@@ -120,4 +120,40 @@ export async function PATCH(request: Request) {
     .run(name, email, passwordHash, changingEmail ? new Date().toISOString() : user.email_verified_at ?? null, user.authId);
 
   return NextResponse.json({ ok: true, name, email, verificationRequired: false });
+}
+
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 });
+  }
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const password = String(body?.password ?? "");
+  if (!password) {
+    return NextResponse.json({ error: "Informe sua senha para confirmar." }, { status: 400 });
+  }
+  if (!verifyPassword(password, user.password_hash)) {
+    return NextResponse.json({ error: "Senha incorreta." }, { status: 401 });
+  }
+
+  const db = getDb();
+  if (user.isOwner) {
+    const member = await db
+      .prepare("SELECT id FROM users WHERE household_id = ? LIMIT 1")
+      .get<{ id: string }>(user.dataUserId);
+    if (member) {
+      return NextResponse.json(
+        {
+          error:
+            "Você é o dono da família e ainda há membros. Para excluir sua conta sem perder os dados compartilhados, transfira a titularidade para outro membro em Ajustes > Família. Se preferir, remova os membros antes de excluir.",
+        },
+        { status: 409 }
+      );
+    }
+  }
+
+  await db.prepare("DELETE FROM users WHERE id = ?").run(user.authId);
+  await destroyCurrentSession();
+  return NextResponse.json({ ok: true });
 }

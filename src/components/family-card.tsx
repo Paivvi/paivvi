@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Check,
   Copy,
   Crown,
@@ -14,7 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Button, Card, CardHeader } from "@/components/ui";
+import { Button, Card, CardHeader, Field, Modal } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { FamilyOverview } from "@/lib/types";
 
@@ -81,6 +82,10 @@ export function FamilyCard({
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [transferTarget, setTransferTarget] = useState<{ id: string; name: string } | null>(null);
+  const [transferPassword, setTransferPassword] = useState("");
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const [transferring, setTransferring] = useState(false);
 
   // Links de convite (e-mail) chegam como /config?convite=CÓDIGO.
   useEffect(() => {
@@ -220,6 +225,41 @@ export function FamilyCard({
     }
   }
 
+  async function transferOwner(event: React.FormEvent) {
+    event.preventDefault();
+    if (!transferTarget) return;
+    setTransferError(null);
+    if (!transferPassword) {
+      setTransferError("Informe sua senha para confirmar.");
+      return;
+    }
+    setTransferring(true);
+    try {
+      const res = await fetch("/api/family", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "transfer_owner",
+          memberId: transferTarget.id,
+          password: transferPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; newOwnerName?: string };
+      if (!res.ok) {
+        setTransferError(data.error ?? "Não foi possível transferir a titularidade.");
+        return;
+      }
+      setTransferTarget(null);
+      setTransferPassword("");
+      setNotice(`Titularidade transferida para ${data.newOwnerName ?? "o novo membro"}.`);
+      router.refresh();
+    } catch {
+      setTransferError("Falha de conexão. Tente novamente.");
+    } finally {
+      setTransferring(false);
+    }
+  }
+
   return (
     <Card>
       <CardHeader
@@ -273,20 +313,38 @@ export function FamilyCard({
                 <p className="truncate text-[11px] text-slate-500">{member.email}</p>
               </div>
               {family.isOwner ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remover ${member.name}`}
-                  className="text-rose-500 hover:bg-rose-50"
-                  onClick={() => removeMember(member.id, member.name)}
-                  disabled={busy === member.id}
-                >
-                  {busy === member.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <X className="h-4 w-4" />
-                  )}
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Tornar ${member.name} dono da família`}
+                    className="h-9 w-9 gap-1.5 px-0 text-amber-600 hover:bg-amber-50 sm:w-auto sm:px-2.5"
+                    onClick={() => {
+                      setTransferError(null);
+                      setTransferPassword("");
+                      setTransferTarget({ id: member.id, name: member.name });
+                    }}
+                    disabled={busy === member.id || transferring}
+                    title="Tornar dono da família"
+                  >
+                    <Crown className="h-4 w-4 shrink-0" />
+                    <span className="hidden sm:inline">Tornar Dono</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remover ${member.name}`}
+                    className="text-rose-500 hover:bg-rose-50"
+                    onClick={() => removeMember(member.id, member.name)}
+                    disabled={busy === member.id || transferring}
+                  >
+                    {busy === member.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <X className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
               ) : null}
             </li>
           ))}
@@ -470,6 +528,74 @@ export function FamilyCard({
           </div>
         ) : null}
       </div>
+
+      <Modal
+        open={Boolean(transferTarget)}
+        onClose={() => {
+          if (!transferring) {
+            setTransferTarget(null);
+            setTransferPassword("");
+            setTransferError(null);
+          }
+        }}
+        title="Transferir dono da família"
+        description="Confirme sua senha para continuar."
+      >
+        <form className="space-y-4" onSubmit={transferOwner}>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <div>
+                <p className="text-sm font-semibold text-amber-900">Atenção: mudança importante</p>
+                <ul className="mt-2 space-y-1 text-xs leading-relaxed text-amber-900">
+                  <li>
+                    - <strong>{transferTarget?.name}</strong> passará a ser o dono da família.
+                  </li>
+                  <li>- Você deixará de ser dono e passará a ser membro.</li>
+                  <li>- Os dados compartilhados (lançamentos, contas, categorias etc.) continuarão com a família.</li>
+                  <li>- Depois da transferência, esta tela será atualizada e você perderá as ações exclusivas de dono.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <Field label="Digite sua senha para confirmar">
+            <input
+              className="input"
+              type="password"
+              value={transferPassword}
+              onChange={(event) => setTransferPassword(event.target.value)}
+              placeholder="Sua senha atual"
+              autoComplete="current-password"
+              disabled={transferring}
+            />
+          </Field>
+
+          {transferError ? (
+            <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+              {transferError}
+            </div>
+          ) : null}
+
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setTransferTarget(null);
+                setTransferPassword("");
+                setTransferError(null);
+              }}
+              disabled={transferring}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={transferring || !transferTarget}>
+              {transferring ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crown className="h-4 w-4" />}
+              Confirmar transferência
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </Card>
   );
 }
