@@ -29,6 +29,7 @@
     max-inline-size: 100%;
     min-width: 0;
     overflow: hidden;
+    text-align: center;
   }
   /* iOS Safari: inputs de data têm largura intrínseca nativa que estoura o grid
      e o valor interno pode perder o alinhamento vertical. */
@@ -42,6 +43,9 @@
       display: -webkit-flex;
       -webkit-align-items: center;
       align-items: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      text-align: center;
       min-width: 0 !important;
       width: 100% !important;
       max-width: 100% !important;
@@ -53,7 +57,7 @@
     .input[type="date"]::-webkit-date-and-time-value,
     .input[type="time"]::-webkit-date-and-time-value,
     .input[type="datetime-local"]::-webkit-date-and-time-value {
-      text-align: left;
+      text-align: center;
       margin-top: 0;
       margin-bottom: 0;
     }
