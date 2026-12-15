@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Eye,
@@ -77,6 +77,18 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showIosTip, setShowIosTip] = useState(false);
+
+  useEffect(() => {
+    const nav = navigator as Navigator & { maxTouchPoints?: number };
+    const ios =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && (nav.maxTouchPoints ?? 0) > 1);
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setShowIosTip(ios && !standalone);
+  }, []);
 
   function changeMode(next: Mode) {
     setMode(next);
@@ -278,9 +290,7 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
           </ul>
         </div>
 
-        <p className="relative text-[11px] text-brand-950/90">
-          Rodando com Next.js + Postgres (Neon).
-        </p>
+        <div aria-hidden="true" />
       </div>
 
       <div className="flex items-center justify-center px-5 py-10 sm:px-8">
@@ -292,7 +302,7 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
               width={1324}
               height={561}
               priority
-              className="h-16 w-auto sm:h-20"
+              className="h-24 w-auto sm:h-28"
             />
           </div>
 
@@ -521,9 +531,11 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
             ) : null}
           </div>
 
-          <p className="mt-6 text-center text-[11px] leading-relaxed text-slate-500">
-            Dica: no iPhone, abra no Safari e use “Adicionar à Tela de Início” para virar app.
-          </p>
+          {showIosTip ? (
+            <p className="mt-6 text-center text-[11px] leading-relaxed text-slate-500">
+              Dica: no iPhone, abra no Safari e use “Adicionar à Tela de Início” para virar app.
+            </p>
+          ) : null}
         </div>
       </div>
     </div>
