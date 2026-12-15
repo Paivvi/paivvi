@@ -978,7 +978,7 @@ export function SettingsClient({
           <div>
             <p className="text-xs font-semibold text-slate-800">Exportar tudo em CSV</p>
             <p className="text-[11px] text-slate-500">
-              Abre no Excel / Google Sheets. Bom para backup e para não ficar preso ao app.
+              Abre no Excel / Google Sheets. Bom para backup.
             </p>
           </div>
           <a
@@ -987,10 +987,6 @@ export function SettingsClient({
           >
             <Download className="h-4 w-4" /> Baixar CSV
           </a>
-        </div>
-        <div className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-500">
-          Os dados ficam no <strong className="text-slate-600">Neon (Postgres)</strong> e o app roda
-          na Vercel. O CSV é um backup portátil: guarde uma cópia de vez em quando.
         </div>
       </Card>
 

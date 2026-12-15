@@ -240,7 +240,7 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
             : "Criar nova senha";
   const subtitle =
     mode === "login"
-      ? "Entre para acessar seus lançamentos e dashboards."
+      ? "Seu dinheiro organizado em um só lugar. Entre ou crie sua conta para começar."
       : mode === "register"
         ? "Leva menos de um minuto. Confirmamos seu e-mail por código para proteger a conta."
         : mode === "register_verify"
@@ -251,21 +251,22 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-brand-500 p-10 text-brand-950 lg:flex">
+      <div className="relative hidden flex-col items-center justify-center overflow-hidden bg-brand-500 p-10 text-brand-950 lg:flex">
         <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-600/30 blur-3xl" />
         <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-white/25 blur-3xl" />
-        <div className="relative">
-          <Image
-            src="/brand/paivvi-logo-white.png"
-            alt="Paivvi"
-            width={1324}
-            height={561}
-            priority
-            className="h-auto w-full max-w-[560px] object-contain object-left"
-          />
-        </div>
 
         <div className="relative max-w-md">
+          <div className="absolute inset-x-0 bottom-full mb-8 flex justify-center">
+            <Image
+              src="/brand/paivvi-logo-white.png"
+              alt="Paivvi"
+              width={1324}
+              height={561}
+              priority
+              className="h-auto w-full max-w-[450px] object-contain"
+            />
+          </div>
+
           <h1 className="text-3xl font-semibold leading-tight">
             Suas finanças em um só lugar, do iPhone ao computador.
           </h1>
@@ -289,8 +290,6 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
             </li>
           </ul>
         </div>
-
-        <div aria-hidden="true" />
       </div>
 
       <div className="flex items-center justify-center px-5 py-10 sm:px-8">
@@ -302,7 +301,7 @@ export function AuthForm({ initialInvite }: { initialInvite?: string }) {
               width={1324}
               height={561}
               priority
-              className="h-24 w-auto sm:h-28"
+              className="h-28 w-auto sm:h-30"
             />
           </div>
 
