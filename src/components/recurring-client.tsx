@@ -663,6 +663,10 @@ export function RecurringClient({
             <p className="mt-1">
               Contas já lançadas nesse mês serão ignoradas, sem duplicar.
             </p>
+            <p className="mt-1">
+              Em cartões, o mês escolhido é o da fatura: a data da compra é ajustada para cair
+              nesse vencimento.
+            </p>
           </div>
 
           {activeRules.length === 0 ? (

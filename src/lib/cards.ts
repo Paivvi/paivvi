@@ -71,6 +71,35 @@ export function cardInvoiceFor(
   return { invoiceMonth, dueDate: dateInMonth(dueMonth, dueDay) };
 }
 
+/**
+ * Data da compra que faz uma recorrência cair na fatura/vencimento desejados.
+ * `month` é o mês de vencimento exibido no app (não o mês da compra).
+ */
+export function recurringPurchaseDateForDueMonth(
+  day: number,
+  month: string,
+  method: Pick<PaymentMethod, "closing_day" | "due_day"> | null | undefined
+): string {
+  const targetInvoice = cardInvoiceMonthForDueMonth(month, method);
+  const closingDay = validDay(method?.closing_day);
+  const safeDay = Math.min(Math.max(1, Math.trunc(day) || 1), 31);
+
+  if (!closingDay) return dateInMonth(targetInvoice, safeDay);
+
+  const candidates =
+    safeDay > closingDay
+      ? [addMonths(targetInvoice, -1), targetInvoice]
+      : [targetInvoice, addMonths(targetInvoice, -1)];
+  for (const candidate of candidates) {
+    const date = dateInMonth(candidate, safeDay);
+    if (cardInvoiceFor(date, method).invoiceMonth === targetInvoice) return date;
+  }
+
+  // Ex.: dia 31 com fechamento 28 em fevereiro. Não existe compra nesse mês
+  // que feche na fatura desejada, então usamos o próprio dia do fechamento.
+  return dateInMonth(targetInvoice, closingDay);
+}
+
 export function cardInvoiceLabel(month: string): string {
   const names = [
     "janeiro",

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { CACHE_TAGS, revalidateData } from "@/lib/cache";
-import { getDb } from "@/lib/db";
+import { recurringPurchaseDateForDueMonth } from "@/lib/cards";
 import { monthEnd } from "@/lib/dates";
+import { getDb } from "@/lib/db";
 import { insertTransaction, normalizeTxInput } from "@/lib/tx";
 import type { RecurringRule } from "@/lib/types";
 
@@ -37,8 +38,29 @@ export async function POST(request: Request) {
     }
 
     const rawDay = rule.next_date ? Number(rule.next_date.slice(8, 10)) : 1;
-    const day = Math.min(Math.max(1, Number.isFinite(rawDay) ? rawDay : 1), lastDay);
-    const date = `${month}-${String(day).padStart(2, "0")}`;
+    const safeDay = Math.min(
+      Math.max(1, Number.isFinite(rawDay) ? Math.trunc(rawDay) : 1),
+      lastDay
+    );
+
+    // Para cartão, o mês escolhido é o da fatura/vencimento: calculamos a data
+    // da compra que faz a recorrência cair nessa fatura (ex.: fecha 5, vence 12,
+    // dia 17 → compra em 17 do mês anterior). Demais contas usam o mês direto.
+    const cardMethod =
+      rule.type === "despesa" && rule.method_id
+        ? await db
+            .prepare(
+              `SELECT closing_day, due_day FROM payment_methods
+               WHERE id = ? AND user_id = ? AND is_credit_card = 1`
+            )
+            .get<{ closing_day: number | null; due_day: number | null }>(
+              rule.method_id,
+              user.dataUserId
+            )
+        : null;
+    const date = cardMethod
+      ? recurringPurchaseDateForDueMonth(rawDay, month, cardMethod)
+      : `${month}-${String(safeDay).padStart(2, "0")}`;
 
     const normalized = await normalizeTxInput(
       {
