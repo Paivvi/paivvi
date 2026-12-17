@@ -663,8 +663,7 @@ export function CaptureClient({
                       return `${installments}x de R$ ${centsToInput(rest)} (total R$ ${centsToInput(totalCents ?? 0)}).`;
                     })()
                   : "Informe o valor total para ver o valor de cada parcela."}
-                {" "}A 1ª parcela usa a data e o status informados; as próximas entram como previsto.
-                Quando sobra centavo, as primeiras parcelas ficam com o valor maior.
+
               </p>
             ) : null}
           </Field>
