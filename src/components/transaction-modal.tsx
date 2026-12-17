@@ -36,6 +36,7 @@ export function TransactionModal({
   const [accountId, setAccountId] = useState("");
   const [methodId, setMethodId] = useState("");
   const [status, setStatus] = useState<TxStatus>("confirmado");
+  const [installments, setInstallments] = useState(1);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -52,6 +53,7 @@ export function TransactionModal({
       setAccountId(initial.account_id ?? "");
       setMethodId(initial.type === "receita" ? "" : (initial.method_id ?? ""));
       setStatus(initial.status);
+      setInstallments(1);
       setNotes(initial.notes ?? "");
     } else {
       const nextType = initialType ?? "despesa";
@@ -63,6 +65,7 @@ export function TransactionModal({
       setAccountId("");
       setMethodId(nextType === "despesa" ? defaultExpenseMethodId(methods) : "");
       setStatus("confirmado");
+      setInstallments(1);
       setNotes("");
     }
   }, [open, initial, initialType, methods]);
@@ -76,11 +79,23 @@ export function TransactionModal({
     selectedMethod && selectedMethod.is_credit_card === 1
       ? cardInvoiceFor(date, selectedMethod)
       : null;
+  const isCreditCard = selectedMethod?.is_credit_card === 1;
+  const canInstallment = !initial && type === "despesa" && isCreditCard;
+  const totalCents = parseMoneyToCents(amount);
+  const installmentBase =
+    canInstallment && installments > 1 && totalCents !== null && totalCents > 0
+      ? Math.floor(totalCents / installments)
+      : null;
+  const installmentExtra =
+    canInstallment && installments > 1 && totalCents !== null && totalCents > 0
+      ? totalCents - (installmentBase ?? 0) * installments
+      : 0;
 
   function changeType(next: TxType) {
     setType(next);
     if (next === "receita") {
       setMethodId("");
+      setInstallments(1);
     } else {
       setMethodId((current) => current || defaultExpenseMethodId(methods));
     }
@@ -127,6 +142,7 @@ export function TransactionModal({
           method_id: type === "despesa" ? methodId || null : null,
           status,
           notes,
+          ...(canInstallment && installments > 1 ? { installments } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -263,7 +279,12 @@ export function TransactionModal({
               <select
                 className="select"
                 value={methodId}
-                onChange={(event) => setMethodId(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setMethodId(next);
+                  const nextMethod = availableMethods.find((method) => method.id === next);
+                  if (nextMethod?.is_credit_card !== 1) setInstallments(1);
+                }}
                 required={!initial}
               >
                 <option value="">Sem forma</option>
@@ -276,6 +297,38 @@ export function TransactionModal({
             </Field>
           ) : null}
         </div>
+
+        {canInstallment ? (
+          <Field label="Parcelas">
+            <select
+              className="select"
+              value={String(installments)}
+              onChange={(event) => setInstallments(Number(event.target.value) || 1)}
+            >
+              {Array.from({ length: 24 }, (_, index) => index + 1).map((count) => (
+                <option key={count} value={count}>
+                  {count}x
+                </option>
+              ))}
+            </select>
+            {installments > 1 ? (
+              <p className="mt-1 text-[11px] text-slate-500">
+                {installmentBase !== null
+                  ? (() => {
+                      const first = installmentBase + (installmentExtra > 0 ? 1 : 0);
+                      const rest = installmentBase;
+                      if (installmentExtra > 0 && first !== rest) {
+                        return `${installmentExtra}x de R$ ${centsToInput(first)} e ${installments - installmentExtra}x de R$ ${centsToInput(rest)} (total R$ ${centsToInput(totalCents ?? 0)}).`;
+                      }
+                      return `${installments}x de R$ ${centsToInput(rest)} (total R$ ${centsToInput(totalCents ?? 0)}).`;
+                    })()
+                  : "Informe o valor total para ver o valor de cada parcela."}
+                {" "}A 1ª parcela usa a data e o status informados; as próximas entram como previsto.
+                Quando sobra centavo, as primeiras parcelas ficam com o valor maior.
+              </p>
+            ) : null}
+          </Field>
+        ) : null}
 
         {cardInvoice ? (
           <div className="rounded-xl border border-brand-100 bg-brand-50 px-3 py-2.5 text-[11px] leading-relaxed text-brand-900">
