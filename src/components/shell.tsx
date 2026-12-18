@@ -139,6 +139,17 @@ export function Shell({
   }, [pathname]);
 
   useEffect(() => {
+    // Ao voltar de telas com campos e teclado aberto, o navegador pode restaurar
+    // um scroll lateral antigo e deixar o Painel deslocado para o lado.
+    const align = () => {
+      if (window.scrollX !== 0) window.scrollTo(0, window.scrollY);
+    };
+    align();
+    const timer = window.setTimeout(align, 250);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
+
+  useEffect(() => {
     if (!mobileMenuOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -386,7 +397,7 @@ export function Shell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
+      <main className="mx-auto w-full min-w-0 max-w-7xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
         <DueTodayBanner dueToday={dueToday} />
         {children}
       </main>

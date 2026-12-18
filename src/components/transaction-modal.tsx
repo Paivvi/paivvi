@@ -113,6 +113,10 @@ export function TransactionModal({
       return;
     }
     if (!initial) {
+      if (!categoryId) {
+        setError("Escolha a categoria.");
+        return;
+      }
       if (!description.trim()) {
         setError("Informe a descrição.");
         return;
@@ -137,7 +141,7 @@ export function TransactionModal({
           amount: centsToInput(cents),
           date,
           description: description.trim(),
-          category_id: categoryId || null,
+          category_id: categoryId,
           account_id: accountId || null,
           method_id: type === "despesa" ? methodId || null : null,
           status,
@@ -248,8 +252,11 @@ export function TransactionModal({
             className="select"
             value={categoryId}
             onChange={(event) => setCategoryId(event.target.value)}
+            required={!initial}
           >
-            <option value="">Sem categoria</option>
+            <option value="" disabled>
+              Selecione uma categoria
+            </option>
             {typeCategories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}

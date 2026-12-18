@@ -235,39 +235,39 @@ export default async function DashboardPage({
       ) : (
         <>
           <div className="grid gap-4 xl:grid-cols-3">
-            <Card className="xl:col-span-2">
+            <Card className="min-w-0 xl:col-span-2">
               <CardHeader
                 title="Fluxo mensal"
                 subtitle="Receitas, despesas e saldo mês a mês · saldo geral"
                 action={<Badge tone="brand">confirmados</Badge>}
               />
-              <div className="px-2 pb-3 pt-4 sm:px-4">
+              <div className="min-w-0 overflow-hidden px-2 pb-3 pt-4 sm:px-4">
                 <MonthlyChart data={data.monthly} />
               </div>
             </Card>
-            <Card>
+            <Card className="min-w-0">
               <CardHeader
                 title="Gastos por categoria"
                 subtitle="Despesas confirmadas no período · saldo geral"
               />
-              <div className="p-5 pt-3">
+              <div className="min-w-0 overflow-hidden p-5 pt-3">
                 <CategoryDonut data={data.byCategory} />
               </div>
             </Card>
           </div>
 
           <div className="grid gap-4 xl:grid-cols-3">
-            <Card className="xl:col-span-2">
+            <Card className="min-w-0 xl:col-span-2">
               <CardHeader
                 title="Gastos por forma de pagamento"
                 subtitle="Onde o dinheiro está saindo"
               />
-              <div className="p-3 pt-4 sm:p-4">
+              <div className="min-w-0 overflow-hidden p-3 pt-4 sm:p-4">
                 <MethodBars data={data.byMethod} />
               </div>
             </Card>
 
-            <Card>
+            <Card className="min-w-0">
               <CardHeader
                 title="Saldos por conta"
                 subtitle="Calculado a partir dos lançamentos confirmados"

@@ -6,9 +6,18 @@
   html {
     -webkit-text-size-adjust: 100%;
     background: #0f172a;
+    /* Evita que um campo ou conteúdo mais largo desloque a página para o lado
+       e que esse scroll lateral seja restaurado ao voltar de outra tela. */
+    overflow-x: hidden;
+  }
+  @supports (overflow: clip) {
+    html {
+      overflow-x: clip;
+    }
   }
   body {
     @apply bg-brand-50 text-slate-900 antialiased;
+    max-width: 100%;
   }
   ::selection {
     @apply bg-brand-200 text-brand-950;

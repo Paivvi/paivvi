@@ -344,6 +344,10 @@ export function CaptureClient({
       setError("Informe a descrição.");
       return;
     }
+    if (!categoryId) {
+      setError("Escolha a categoria.");
+      return;
+    }
     if (!date) {
       setError("Informe a data.");
       return;
@@ -367,7 +371,7 @@ export function CaptureClient({
           amount: centsToInput(cents),
           date,
           description: description.trim(),
-          category_id: categoryId || null,
+          category_id: categoryId,
           account_id: accountId || null,
           method_id: type === "despesa" ? methodId || null : null,
           status,
@@ -411,7 +415,7 @@ export function CaptureClient({
       setStatus("previsto");
       setInstallments(1);
       setPasteText("");
-      amountRef.current?.focus();
+      amountRef.current?.focus({ preventScroll: true });
       router.refresh();
       window.setTimeout(() => setSaved(null), 4000);
     } catch {
@@ -470,7 +474,7 @@ export function CaptureClient({
 
     setStatus("previsto");
     setError(null);
-    amountRef.current?.focus();
+    amountRef.current?.focus({ preventScroll: true });
   }
 
   async function discard(item: InboxItem) {
@@ -507,7 +511,7 @@ export function CaptureClient({
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Captura</h1>
         <p className="mt-1 text-sm text-slate-500">
           Registre um lançamento em poucos toques — ou cole a notificação do banco. Valor,
-          descrição, conta e forma de pagamento são obrigatórios.
+          descrição, categoria, conta e forma de pagamento são obrigatórios.
         </p>
       </div>
 
@@ -571,8 +575,11 @@ export function CaptureClient({
               className="select"
               value={categoryId}
               onChange={(event) => setCategoryId(event.target.value)}
+              required
             >
-              <option value="">Sem categoria</option>
+              <option value="" disabled>
+                Selecione uma categoria
+              </option>
               {typeCategories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}

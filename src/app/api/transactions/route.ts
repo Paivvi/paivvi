@@ -37,6 +37,9 @@ export async function POST(request: Request) {
   if (!normalized.value.description) {
     return NextResponse.json({ error: "Informe a descrição." }, { status: 400 });
   }
+  if (!normalized.value.category_id) {
+    return NextResponse.json({ error: "Escolha a categoria." }, { status: 400 });
+  }
   if (!normalized.value.account_id) {
     return NextResponse.json({ error: "Escolha a conta." }, { status: 400 });
   }
