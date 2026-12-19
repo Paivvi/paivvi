@@ -7,6 +7,7 @@ import {
   ArrowUpCircle,
   Check,
   ClipboardPaste,
+  Copy,
   Loader2,
   Smartphone,
   Trash2,
@@ -757,7 +758,12 @@ export function CaptureClient({
                     : "border-slate-200"
                 )}
               >
-                <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                <p
+                  className={cn(
+                    "whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600",
+                    reviewingId === item.id ? "" : "line-clamp-2"
+                  )}
+                >
                   {item.raw_text}
                 </p>
                 {reviewingId === item.id ? (
@@ -775,6 +781,15 @@ export function CaptureClient({
                     ) : null}
                   </span>
                   <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void navigator.clipboard.writeText(item.raw_text).catch(() => {})}
+                      aria-label="Copiar texto da notificação"
+                      title="Copiar texto recebido"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => review(item)}>
                       <ClipboardPaste className="h-3.5 w-3.5" /> Revisar
                     </Button>

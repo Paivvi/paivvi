@@ -112,6 +112,51 @@ function extractCounterparty(cleaned: string): string | null {
   return null;
 }
 
+function extractDate(text: string): string | null {
+  // Prioriza data explicitamente rotulada (notificação do iOS/Atalhos).
+  const labeled =
+    text.match(
+      /\b(?:data|date)\b\s*[:\-]\s*(\d{4})-(\d{2})-(\d{2})(?:[T\s](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?/i
+    ) ||
+    text.match(
+      /\b(?:data|date)\b\s*[:\-]\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:[,\s]+(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?/i
+    );
+
+  const isoMatch = (labeled?.[0] ?? text).match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  let day: number;
+  let month: number;
+  let year: number;
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else {
+    const m =
+      labeled?.[0].match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/) ||
+      text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+    if (!m) return null;
+    day = Number(m[1]);
+    month = Number(m[2]);
+    if (m[3]) {
+      year = Number(m[3]);
+      if (year < 100) year += 2000;
+    } else {
+      year = new Date().getFullYear();
+    }
+  }
+
+  if (!Number.isFinite(day) || !Number.isFinite(month) || !Number.isFinite(year)) return null;
+  if (day < 1 || day > 31 || month < 1 || month > 12 || year < 2000 || year > 2100) return null;
+  const iso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const dt = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return null;
+  // Rejeita datas impossíveis (ex.: 31/02 vira mês seguinte no JS).
+  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() + 1 !== month || dt.getUTCDate() !== day) {
+    return null;
+  }
+  return iso;
+}
+
 function extractDescription(cleaned: string): string {
   let text = cleaned;
 
@@ -200,7 +245,7 @@ export function parseCapture(text: string): ParsedCapture {
   return {
     amount_cents: amount,
     type,
-    date: todayISO(),
+    date: extractDate(cleaned) ?? todayISO(),
     description,
     raw_text: raw.slice(0, 2000),
   };

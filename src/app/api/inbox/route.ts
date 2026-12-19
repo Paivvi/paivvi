@@ -44,17 +44,19 @@ function buildCaptureText(fields: {
   app?: unknown;
   title?: unknown;
   subtitle?: unknown;
+  date?: unknown;
 }): string {
   const text = typeof fields.text === "string" ? fields.text : "";
   const app = typeof fields.app === "string" ? fields.app : "";
   const title = typeof fields.title === "string" ? fields.title : "";
   const subtitle = typeof fields.subtitle === "string" ? fields.subtitle : "";
+  const date = typeof fields.date === "string" ? fields.date : "";
 
   // Mantém compatibilidade com atalhos antigos (só "text") e aceita campos
-  // separados (app/título/corpo), úteis para identificar banco/cartão.
-  // O corpo vem primeiro para não poluir a descrição extraída; app/título entram
-  // como contexto para casar banco/forma de pagamento.
-  const parts = [text, title, subtitle, app]
+  // separados (app/título/corpo/data), úteis para identificar banco/cartão.
+  // O corpo vem primeiro para não poluir a descrição extraída; app/título/data
+  // entram como contexto para casar banco/forma de pagamento e data.
+  const parts = [text, title, subtitle, app, date ? `Data: ${date}` : ""]
     .map((value) => value.trim())
     .filter(Boolean);
   const seen = new Set<string>();
@@ -74,6 +76,7 @@ function textFromRequest(body: Record<string, unknown> | null): string {
     app: body?.app ?? body?.app_name ?? body?.package,
     title: body?.title,
     subtitle: body?.subtitle ?? body?.subtext,
+    date: body?.date ?? body?.data ?? body?.when,
   });
 }
 
@@ -94,6 +97,7 @@ export async function GET(request: Request) {
       app: url.searchParams.get("app") ?? url.searchParams.get("app_name"),
       title: url.searchParams.get("title"),
       subtitle: url.searchParams.get("subtitle") ?? url.searchParams.get("subtext"),
+      date: url.searchParams.get("date") ?? url.searchParams.get("data"),
     });
     if (!captureText.trim()) {
       return NextResponse.json({ error: "Envie o texto da notificação." }, { status: 400 });
