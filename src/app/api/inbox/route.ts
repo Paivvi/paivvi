@@ -39,8 +39,42 @@ async function createCapture(user: SessionUser, text: string) {
   return { id, parsed, ignored: false as const };
 }
 
+function buildCaptureText(fields: {
+  text?: unknown;
+  app?: unknown;
+  title?: unknown;
+  subtitle?: unknown;
+}): string {
+  const text = typeof fields.text === "string" ? fields.text : "";
+  const app = typeof fields.app === "string" ? fields.app : "";
+  const title = typeof fields.title === "string" ? fields.title : "";
+  const subtitle = typeof fields.subtitle === "string" ? fields.subtitle : "";
+
+  // Mantém compatibilidade com atalhos antigos (só "text") e aceita campos
+  // separados (app/título/corpo), úteis para identificar banco/cartão.
+  // O corpo vem primeiro para não poluir a descrição extraída; app/título entram
+  // como contexto para casar banco/forma de pagamento.
+  const parts = [text, title, subtitle, app]
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const part of parts) {
+    const key = part.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(part);
+  }
+  return unique.join("\n").slice(0, 2000);
+}
+
 function textFromRequest(body: Record<string, unknown> | null): string {
-  return String(body?.text ?? body?.raw_text ?? body?.message ?? "");
+  return buildCaptureText({
+    text: body?.text ?? body?.raw_text ?? body?.message ?? body?.body,
+    app: body?.app ?? body?.app_name ?? body?.package,
+    title: body?.title,
+    subtitle: body?.subtitle ?? body?.subtext,
+  });
 }
 
 export async function GET(request: Request) {
@@ -55,10 +89,16 @@ export async function GET(request: Request) {
   if (queryText !== null) {
     const user = await resolveUser(request);
     if (!user) return NextResponse.json({ error: "Token inválido." }, { status: 401 });
-    if (!queryText.trim()) {
+    const captureText = buildCaptureText({
+      text: queryText,
+      app: url.searchParams.get("app") ?? url.searchParams.get("app_name"),
+      title: url.searchParams.get("title"),
+      subtitle: url.searchParams.get("subtitle") ?? url.searchParams.get("subtext"),
+    });
+    if (!captureText.trim()) {
       return NextResponse.json({ error: "Envie o texto da notificação." }, { status: 400 });
     }
-    const created = await createCapture(user, queryText);
+    const created = await createCapture(user, captureText);
     return NextResponse.json({ ok: true, ...created });
   }
 

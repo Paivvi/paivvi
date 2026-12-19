@@ -425,7 +425,18 @@ export function CaptureClient({
     }
   }
 
-  function interpret(text: string) {
+  function focusAmount(scroll: boolean) {
+    const el = amountRef.current;
+    if (!el) return;
+    if (scroll) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.requestAnimationFrame(() => el.focus({ preventScroll: true }));
+      return;
+    }
+    el.focus({ preventScroll: true });
+  }
+
+  function interpret(text: string, options?: { scrollToAmount?: boolean }) {
     const parsed = parseCapture(text);
     const nextType = parsed.type ?? type;
     if (parsed.amount_cents) setAmount(centsToInput(parsed.amount_cents));
@@ -474,7 +485,7 @@ export function CaptureClient({
 
     setStatus("previsto");
     setError(null);
-    amountRef.current?.focus({ preventScroll: true });
+    focusAmount(options?.scrollToAmount ?? false);
   }
 
   async function discard(item: InboxItem) {
@@ -499,7 +510,7 @@ export function CaptureClient({
 
   function review(item: InboxItem) {
     setReviewingId(item.id);
-    interpret(item.raw_text);
+    interpret(item.raw_text, { scrollToAmount: true });
   }
 
   return (
@@ -721,7 +732,7 @@ export function CaptureClient({
           <Button
             variant="secondary"
             className="w-full"
-            onClick={() => interpret(pasteText)}
+            onClick={() => interpret(pasteText, { scrollToAmount: true })}
             disabled={!pasteText.trim()}
           >
             <Wand2 className="h-4 w-4 text-brand-600" /> Interpretar e preencher
