@@ -94,19 +94,36 @@
   .safe-top {
     padding-top: env(safe-area-inset-top);
   }
-  .sensitive-placeholder { display: none; }
+  .sensitive-placeholder { display: none !important; }
+  .sensitive-value { display: inline; }
+  html.hide-values .sensitive-value,
+  body.hide-values .sensitive-value,
   .hide-values .sensitive-value { display: none !important; }
+  html.hide-values .sensitive-placeholder,
+  body.hide-values .sensitive-placeholder,
   .hide-values .sensitive-placeholder { display: inline !important; }
-  .show-when-private { display: none; }
+  .show-when-private { display: none !important; }
+  html.hide-values .hide-when-private,
+  body.hide-values .hide-when-private,
   .hide-values .hide-when-private { display: none !important; }
+  html.hide-values .show-when-private,
+  body.hide-values .show-when-private,
   .hide-values .show-when-private { display: block !important; }
   /* Oculta valores numéricos dos gráficos no Início quando os valores estão escondidos. */
+  html.hide-values .recharts-cartesian-axis-tick-value,
+  html.hide-values .recharts-label,
+  html.hide-values .recharts-text,
+  body.hide-values .recharts-cartesian-axis-tick-value,
+  body.hide-values .recharts-label,
+  body.hide-values .recharts-text,
   .hide-values .recharts-cartesian-axis-tick-value,
   .hide-values .recharts-label,
   .hide-values .recharts-text {
     fill: transparent !important;
     color: transparent !important;
   }
+  html.hide-values .recharts-tooltip-wrapper,
+  body.hide-values .recharts-tooltip-wrapper,
   .hide-values .recharts-tooltip-wrapper {
     display: none !important;
   }

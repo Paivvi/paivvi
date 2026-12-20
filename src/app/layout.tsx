@@ -42,11 +42,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
-      <body>
+    <html lang="pt-BR" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("paivvi.hide-values")==="1")document.documentElement.classList.add("hide-values")}catch{}`,
+            __html: `(function(){try{if(localStorage.getItem('paivvi.hide-values')==='1'){document.documentElement.classList.add('hide-values');var apply=function(){document.body&&document.body.classList.add('hide-values')};if(document.body){apply()}else{document.addEventListener('DOMContentLoaded',apply);}}}catch(e){}})();`,
           }}
         />
         {children}

@@ -149,7 +149,7 @@ export default async function DashboardPage({
                 <p
                   className={`mt-2 text-lg font-semibold tracking-tight sm:text-2xl ${kpi.valueClass}`}
                 >
-                  {formatBRL(kpi.value)}
+                  <HiddenValue value={formatBRL(kpi.value)} />
                 </p>
                 <p className="mt-0.5 truncate text-[11px] text-slate-500">{kpi.hint}</p>
               </Card>
@@ -191,26 +191,26 @@ export default async function DashboardPage({
                       <ArrowUpRight className="h-3.5 w-3.5 text-brand-500" />
                       Receitas previstas
                     </dt>
-                    <dd className="font-semibold text-brand-600">{formatBRL(month.receitas)}</dd>
+                    <dd className="font-semibold text-brand-600"><HiddenValue value={formatBRL(month.receitas)} /></dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <dt className="flex items-center gap-1.5 text-slate-500">
                       <ArrowDownRight className="h-3.5 w-3.5 text-rose-500" />
                       Despesas previstas
                     </dt>
-                    <dd className="font-semibold text-rose-600">{formatBRL(month.despesas)}</dd>
+                    <dd className="font-semibold text-rose-600"><HiddenValue value={formatBRL(month.despesas)} /></dd>
                   </div>
                 </dl>
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200 pt-2 text-xs">
                   <span className="text-slate-500">Balanço do mês</span>
                   <strong className={month.saldo >= 0 ? "text-brand-700" : "text-rose-600"}>
-                    {formatBRL(month.saldo)}
+                    <HiddenValue value={formatBRL(month.saldo)} />
                   </strong>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
                   <span className="text-slate-500">Saldo final previsto</span>
                   <strong className={(month.saldoAcumulado ?? 0) >= 0 ? "text-slate-800" : "text-rose-600"}>
-                    {formatBRL(month.saldoAcumulado ?? 0)}
+                    <HiddenValue value={formatBRL(month.saldoAcumulado ?? 0)} />
                   </strong>
                 </div>
               </div>
@@ -265,8 +265,13 @@ export default async function DashboardPage({
                 title="Gastos por forma de pagamento"
                 subtitle="Onde o dinheiro está saindo"
               />
-              <div className="min-w-0 overflow-hidden p-3 pt-4 sm:p-4">
+              <div className="hide-when-private min-w-0 overflow-hidden p-3 pt-4 sm:p-4">
                 <MethodBars data={data.byMethod} />
+              </div>
+              <div className="show-when-private p-4 pt-2">
+                <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-sm text-slate-500">
+                  Valores ocultos no momento.
+                </p>
               </div>
             </Card>
 
@@ -288,7 +293,7 @@ export default async function DashboardPage({
                         {account.name}
                       </span>
                       <span className={balance < 0 ? "font-semibold text-rose-600" : "font-semibold text-slate-800"}>
-                        {formatBRL(balance)}
+                        <HiddenValue value={formatBRL(balance)} />
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
@@ -345,7 +350,7 @@ export default async function DashboardPage({
                         tx.type === "receita" ? "text-brand-600" : "text-rose-600"
                       }`}
                     >
-                      {tx.type === "receita" ? "+" : "−"} {formatBRL(tx.amount_cents)}
+                      <HiddenValue value={`${tx.type === "receita" ? "+" : "−"} ${formatBRL(tx.amount_cents)}`} />
                     </span>
                   </li>
                 ))}
@@ -401,7 +406,7 @@ export default async function DashboardPage({
                         tx.type === "receita" ? "text-brand-600" : "text-slate-800"
                       }`}
                     >
-                      {tx.type === "receita" ? "+" : "−"} {formatBRL(tx.amount_cents)}
+                      <HiddenValue value={`${tx.type === "receita" ? "+" : "−"} ${formatBRL(tx.amount_cents)}`} />
                     </span>
                   </li>
                 ))}

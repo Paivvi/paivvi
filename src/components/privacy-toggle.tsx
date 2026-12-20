@@ -13,6 +13,7 @@ export function PrivacyToggle({ className }: { className?: string }) {
       try {
         const saved = window.localStorage.getItem(PRIVACY_KEY) === "1";
         document.documentElement.classList.toggle("hide-values", saved);
+        document.body.classList.toggle("hide-values", saved);
         setHidden(saved);
       } catch {
         const on = document.documentElement.classList.contains("hide-values");
@@ -32,6 +33,7 @@ export function PrivacyToggle({ className }: { className?: string }) {
       // ignora
     }
     document.documentElement.classList.toggle("hide-values", next);
+    document.body.classList.toggle("hide-values", next);
     setHidden(next);
     window.dispatchEvent(new Event(PRIVACY_EVENT));
   }
