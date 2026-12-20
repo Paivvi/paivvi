@@ -158,6 +158,8 @@ export interface MonthTotals {
   receitas: number;
   despesas: number;
   saldo: number;
+  /** Saldo geral acumulado (saldo inicial + confirmados + projeção) até o fim do mês. */
+  saldoAcumulado?: number;
 }
 
 export interface CardSummary {

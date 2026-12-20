@@ -94,4 +94,20 @@
   .safe-top {
     padding-top: env(safe-area-inset-top);
   }
+  .sensitive-placeholder { display: none; }
+  .hide-values .sensitive-value { display: none !important; }
+  .hide-values .sensitive-placeholder { display: inline !important; }
+  .show-when-private { display: none; }
+  .hide-values .hide-when-private { display: none !important; }
+  .hide-values .show-when-private { display: block !important; }
+  /* Oculta valores numéricos dos gráficos no Início quando os valores estão escondidos. */
+  .hide-values .recharts-cartesian-axis-tick-value,
+  .hide-values .recharts-label,
+  .hide-values .recharts-text {
+    fill: transparent !important;
+    color: transparent !important;
+  }
+  .hide-values .recharts-tooltip-wrapper {
+    display: none !important;
+  }
 }

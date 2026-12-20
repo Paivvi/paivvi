@@ -632,14 +632,37 @@ async function loadDashboard(
     if (r.type === "receita") entry.receitas += Number(r.total);
     if (r.type === "despesa") entry.despesas += Number(r.total);
   }
+  const baseBalance = balances
+    .filter((item) => item.account.include_in_total !== 0)
+    .reduce((acc, item) => acc + Number(item.account.initial_balance_cents), 0);
+  const beforeForecastConfirmed = Number((await db
+    .prepare(
+      `SELECT COALESCE(SUM(
+        CASE
+          WHEN t.type = 'receita' THEN t.amount_cents
+          WHEN t.type = 'despesa' THEN -t.amount_cents
+          ELSE 0
+        END
+      ), 0) AS total
+       FROM transactions t
+       LEFT JOIN payment_methods m ON m.id = t.method_id
+       LEFT JOIN accounts a ON a.id = t.account_id
+       WHERE t.user_id = ? AND t.status = 'confirmado' AND ${EFFECTIVE_DATE_SQL} < ?
+         AND ${GENERAL_ACCOUNT_SQL}`
+    )
+    .get<{ total: number }>(userId, forecastFrom))?.total ?? 0);
+  let running = baseBalance + beforeForecastConfirmed;
   const forecast: MonthTotals[] = forecastMonths.map((month) => {
     const entry = forecastMap.get(month)!;
+    const saldo = entry.receitas - entry.despesas;
+    running += saldo;
     return {
       month,
       label: monthLabelLong(month),
       receitas: entry.receitas,
       despesas: entry.despesas,
-      saldo: entry.receitas - entry.despesas,
+      saldo,
+      saldoAcumulado: running,
     };
   });
 

@@ -44,6 +44,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("paivvi.hide-values")==="1")document.documentElement.classList.add("hide-values")}catch{}`,
+          }}
+        />
         {children}
         <PwaRegister />
       </body>

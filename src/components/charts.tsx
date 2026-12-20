@@ -17,6 +17,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatBRL, formatCompactBRL } from "@/lib/money";
+import { HiddenValue } from "@/components/ui";
 import type { MonthTotals } from "@/lib/types";
 
 const tooltipStyle = {
@@ -118,7 +119,7 @@ export function CategoryDonut({
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-[10px] uppercase tracking-wide text-slate-500">Total</span>
-          <span className="text-sm font-semibold text-slate-800">{formatBRL(total)}</span>
+          <span className="text-sm font-semibold text-slate-800"><HiddenValue value={formatBRL(total)} /></span>
         </div>
       </div>
       <ul className="mt-3 space-y-2">
@@ -126,9 +127,9 @@ export function CategoryDonut({
           <li key={item.id} className="flex items-center gap-2 text-xs">
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
             <span className="min-w-0 flex-1 truncate text-slate-600">{item.name}</span>
-            <span className="font-medium text-slate-800">{formatBRL(item.total)}</span>
+            <span className="font-medium text-slate-800"><HiddenValue value={formatBRL(item.total)} /></span>
             <span className="w-10 text-right text-slate-500">
-              {total ? Math.round((item.total / total) * 100) : 0}%
+              <HiddenValue value={<>{total ? Math.round((item.total / total) * 100) : 0}%</>} placeholder="**%" />
             </span>
           </li>
         ))}

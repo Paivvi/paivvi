@@ -230,3 +230,25 @@ export function Spinner({ className }: { className?: string }) {
     />
   );
 }
+
+export const PRIVACY_KEY = "paivvi.hide-values";
+export const PRIVACY_EVENT = "paivvi:privacy";
+
+export function HiddenValue({
+  value,
+  placeholder = "R$ ••••",
+  className,
+}: {
+  value: ReactNode;
+  placeholder?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <>
+      <span className={cn("sensitive-value", className)}>{value}</span>
+      <span className={cn("sensitive-placeholder", className)} aria-hidden="true">
+        {placeholder}
+      </span>
+    </>
+  );
+}
